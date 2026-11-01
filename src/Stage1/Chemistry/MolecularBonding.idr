@@ -59,10 +59,10 @@ record CovalentBond where
 public export
 bondsToMaxel : List CovalentBond -> Maxel
 bondsToMaxel bonds =
-  let pixels = concatMap (\(MkCovalentBond a1 a2 ord) => 
-                [ (MkPixel a1 a2, natToBoxInt ord)
-                , (MkPixel a2 a1, natToBoxInt ord) ]) bonds
-  in MkMaxel pixels
+  foldl (\m, (MkCovalentBond a1 a2 ord) =>
+    let w = natToBoxInt ord
+    in m <+> singletonCell (mkPixel a1 a2) w <+> singletonCell (mkPixel a2 a1) w
+  ) emptyMaxel bonds
 
 ||| A Molecular Graph containing an indexed vector of atoms and a bond Maxel.
 public export
@@ -206,12 +206,11 @@ record Molecule3D where
 public export
 methaneMolecule3D : Molecule3D
 methaneMolecule3D =
-  let atomGrid = MkBoxel [ (MkVoxel 1 1 1, intToBoxInt 6)  -- Carbon
-                         , (MkVoxel 2 2 2, intToBoxInt 1)  -- H1
-                         , (MkVoxel 2 0 0, intToBoxInt 1)  -- H2
-                         , (MkVoxel 0 2 0, intToBoxInt 1)  -- H3
-                         , (MkVoxel 0 0 2, intToBoxInt 1)  -- H4
-                         ]
+  let atomGrid = singletonCell (mkVoxel 1 1 1) (intToBoxInt 6) <+>
+                 singletonCell (mkVoxel 2 2 2) (intToBoxInt 1) <+>
+                 singletonCell (mkVoxel 2 0 0) (intToBoxInt 1) <+>
+                 singletonCell (mkVoxel 0 2 0) (intToBoxInt 1) <+>
+                 singletonCell (mkVoxel 0 0 2) (intToBoxInt 1)
       bondGrid = bondsToMaxel [ MkCovalentBond 1 2 1
                               , MkCovalentBond 1 3 1
                               , MkCovalentBond 1 4 1
@@ -241,10 +240,9 @@ methaneTetrahedralSpreadProof =
 public export
 waterMolecule3D : Molecule3D
 waterMolecule3D =
-  let atomGrid = MkBoxel [ (MkVoxel 1 1 1, intToBoxInt 8)  -- Oxygen
-                         , (MkVoxel 2 1 1, intToBoxInt 1)  -- H1
-                         , (MkVoxel 1 2 1, intToBoxInt 1)  -- H2
-                         ]
+  let atomGrid = singletonCell (mkVoxel 1 1 1) (intToBoxInt 8) <+>
+                 singletonCell (mkVoxel 2 1 1) (intToBoxInt 1) <+>
+                 singletonCell (mkVoxel 1 2 1) (intToBoxInt 1)
       bondGrid = bondsToMaxel [ MkCovalentBond 1 2 1, MkCovalentBond 1 3 1 ]
   in MkMolecule3D "H2O" atomGrid bondGrid
 

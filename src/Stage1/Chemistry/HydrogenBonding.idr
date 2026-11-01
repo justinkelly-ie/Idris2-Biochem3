@@ -38,10 +38,10 @@ Show HydrogenBond where
 public export
 hBondsToMaxel : List HydrogenBond -> Maxel
 hBondsToMaxel hbonds =
-  let pixels = concatMap (\(MkHydrogenBond d h a e) => 
-                [ (MkPixel d a, natToBoxInt e)
-                , (MkPixel a d, natToBoxInt e) ]) hbonds
-  in MkMaxel pixels
+  foldl (\m, (MkHydrogenBond d h a e) =>
+    let w = natToBoxInt e
+    in m <+> singletonCell (mkPixel d a) w <+> singletonCell (mkPixel a d) w
+  ) emptyMaxel hbonds
 
 ------------------------------------------------------------------------
 -- 2. LIQUID WATER PERCOLATION & TETRAHEDRAL ICE NETWORK
