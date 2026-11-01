@@ -2,11 +2,13 @@ module Stage0.Chemistry.ReactionKinetics
 
 import Stage0.BoxInt
 import Stage0.Multiset
+import Stage0.Token
 import Stage1.UnixelFraction
 import Stage0.OnSeq.FusedStream
 import public Stage0.TransitionNetwork
 import Data.Fuel
 import Data.List
+import Data.Vect
 
 %default total
 
@@ -188,6 +190,115 @@ haberBoschChannel =
     (intToBoxInt 5)
 
 ------------------------------------------------------------------------
+-- 3b. MULTI-TOKEN STOICHIOMETRIC REACTION TRANSITIONS (Rule 03 & 04)
+------------------------------------------------------------------------
+
+||| Water Synthesis multi-token firing: 2 H2 + O2 -> 2 H2O:
+public export
+fireWaterSynthesisMultiToken : TransitionState MolecularSpecies -> Maybe (TransitionState MolecularSpecies)
+fireWaterSynthesisMultiToken =
+  fireMultiTokenTransition [toToken H2, toToken H2, toToken O2] [toToken H2O, toToken H2O]
+
+||| Methane Combustion multi-token firing: CH4 + 2 O2 -> CO2 + 2 H2O:
+public export
+fireMethaneCombustionMultiToken : TransitionState MolecularSpecies -> Maybe (TransitionState MolecularSpecies)
+fireMethaneCombustionMultiToken =
+  fireMultiTokenTransition [toToken CH4, toToken O2, toToken O2] [toToken CO2, toToken H2O, toToken H2O]
+
+||| Haber-Bosch Ammonia Synthesis multi-token firing: N2 + 3 H2 -> 2 NH3:
+public export
+fireHaberBoschMultiToken : TransitionState MolecularSpecies -> Maybe (TransitionState MolecularSpecies)
+fireHaberBoschMultiToken =
+  fireMultiTokenTransition [toToken N2, toToken H2, toToken H2, toToken H2] [toToken NH3, toToken NH3]
+
+------------------------------------------------------------------------
+-- 3c. FREE ADJUNCTION ATOMIC SPECIES HOMOMORPHISMS (Rule 03 §7)
+------------------------------------------------------------------------
+
+public export
+hAtomCount : MolecularSpecies -> Nat
+hAtomCount H2  = 2
+hAtomCount H2O = 2
+hAtomCount CH4 = 4
+hAtomCount NH3 = 3
+hAtomCount _   = 0
+
+public export
+oAtomCount : MolecularSpecies -> Nat
+oAtomCount O2  = 2
+oAtomCount H2O = 1
+oAtomCount CO2 = 2
+oAtomCount _   = 0
+
+public export
+cAtomCount : MolecularSpecies -> Nat
+cAtomCount CO2 = 1
+cAtomCount CH4 = 1
+cAtomCount _   = 0
+
+public export
+nAtomCount : MolecularSpecies -> Nat
+nAtomCount N2  = 2
+nAtomCount NH3 = 1
+nAtomCount _   = 0
+
+||| Total Hydrogen atom count tally across a molecular multiset:
+public export
+totalHAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
+totalHAtoms ZeroM = MkBoxInt 0
+totalHAtoms (AddM m (MkBoxInt w) rest) =
+  addBox (MkBoxInt (cast (hAtomCount m) * w)) (totalHAtoms rest)
+
+||| Total Oxygen atom count tally across a molecular multiset:
+public export
+totalOAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
+totalOAtoms ZeroM = MkBoxInt 0
+totalOAtoms (AddM m (MkBoxInt w) rest) =
+  addBox (MkBoxInt (cast (oAtomCount m) * w)) (totalOAtoms rest)
+
+||| Total Carbon atom count tally across a molecular multiset:
+public export
+totalCAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
+totalCAtoms ZeroM = MkBoxInt 0
+totalCAtoms (AddM m (MkBoxInt w) rest) =
+  addBox (MkBoxInt (cast (cAtomCount m) * w)) (totalCAtoms rest)
+
+||| Total Nitrogen atom count tally across a molecular multiset:
+public export
+totalNAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
+totalNAtoms ZeroM = MkBoxInt 0
+totalNAtoms (AddM m (MkBoxInt w) rest) =
+  addBox (MkBoxInt (cast (nAtomCount m) * w)) (totalNAtoms rest)
+
+||| Elemental species:
+public export
+data ElementSpecies = ElemH | ElemO | ElemC | ElemN
+
+public export
+Eq ElementSpecies where
+  ElemH == ElemH = True
+  ElemO == ElemO = True
+  ElemC == ElemC = True
+  ElemN == ElemN = True
+  _     == _     = False
+
+||| Maps a molecular token to its constituent elemental atoms multiset:
+public export
+moleculeToAtoms : Token MolecularSpecies -> Multiset BoxInt ElementSpecies
+moleculeToAtoms (MkToken H2)  = AddM ElemH (MkBoxInt 2) ZeroM
+moleculeToAtoms (MkToken O2)  = AddM ElemO (MkBoxInt 2) ZeroM
+moleculeToAtoms (MkToken H2O) = AddM ElemH (MkBoxInt 2) (AddM ElemO (MkBoxInt 1) ZeroM)
+moleculeToAtoms (MkToken CO2) = AddM ElemC (MkBoxInt 1) (AddM ElemO (MkBoxInt 2) ZeroM)
+moleculeToAtoms (MkToken CH4) = AddM ElemC (MkBoxInt 1) (AddM ElemH (MkBoxInt 4) ZeroM)
+moleculeToAtoms (MkToken N2)  = AddM ElemN (MkBoxInt 2) ZeroM
+moleculeToAtoms (MkToken NH3) = AddM ElemN (MkBoxInt 1) (AddM ElemH (MkBoxInt 3) ZeroM)
+
+||| Free monoid adjunction canonical homomorphism lifting molecular multisets into elemental atom multisets:
+public export
+liftMoleculeToAtoms : Multiset BoxInt MolecularSpecies -> Multiset BoxInt ElementSpecies
+liftMoleculeToAtoms = liftToken moleculeToAtoms
+
+------------------------------------------------------------------------
 -- 4. CONSERVATION LAW AUDITS
 ------------------------------------------------------------------------
 
@@ -226,6 +337,56 @@ auditReactionKineticsProof =
       totalMass = countA + countB
   in countA == intToBoxInt 5 && countB == intToBoxInt 5 && totalMass == intToBoxInt 10
 
+||| Audits that Water Synthesis multi-token firing strictly conserves Hydrogen and Oxygen atoms:
+public export
+auditWaterSynthesisMultiTokenProof : Bool
+auditWaterSynthesisMultiTokenProof =
+  let initial = the (TransitionState MolecularSpecies)
+                  (AddM H2 (intToBoxInt 2) (AddM O2 (intToBoxInt 1) ZeroM))
+  in case fireWaterSynthesisMultiToken initial of
+       Just finalState =>
+         boxEq (totalHAtoms initial) (totalHAtoms finalState) &&
+         boxEq (totalOAtoms initial) (totalOAtoms finalState) &&
+         boxEq (totalHAtoms finalState) (intToBoxInt 4) &&
+         boxEq (totalOAtoms finalState) (intToBoxInt 2)
+       Nothing => False
+
+||| Audits that Methane Combustion multi-token firing strictly conserves C, H, and O atoms:
+public export
+auditMethaneCombustionMultiTokenProof : Bool
+auditMethaneCombustionMultiTokenProof =
+  let initial = the (TransitionState MolecularSpecies)
+                  (AddM CH4 (intToBoxInt 1) (AddM O2 (intToBoxInt 2) ZeroM))
+  in case fireMethaneCombustionMultiToken initial of
+       Just finalState =>
+         boxEq (totalCAtoms initial) (totalCAtoms finalState) &&
+         boxEq (totalHAtoms initial) (totalHAtoms finalState) &&
+         boxEq (totalOAtoms initial) (totalOAtoms finalState) &&
+         boxEq (totalCAtoms finalState) (intToBoxInt 1) &&
+         boxEq (totalHAtoms finalState) (intToBoxInt 4) &&
+         boxEq (totalOAtoms finalState) (intToBoxInt 4)
+       Nothing => False
+
+||| Audits that Haber-Bosch Ammonia Synthesis multi-token firing strictly conserves N and H atoms:
+public export
+auditHaberBoschMultiTokenProof : Bool
+auditHaberBoschMultiTokenProof =
+  let initial = the (TransitionState MolecularSpecies)
+                  (AddM N2 (intToBoxInt 1) (AddM H2 (intToBoxInt 3) ZeroM))
+  in case fireHaberBoschMultiToken initial of
+       Just finalState =>
+         boxEq (totalNAtoms initial) (totalNAtoms finalState) &&
+         boxEq (totalHAtoms initial) (totalHAtoms finalState) &&
+         boxEq (totalNAtoms finalState) (intToBoxInt 2) &&
+         boxEq (totalHAtoms finalState) (intToBoxInt 6)
+       Nothing => False
+
+||| Compile-time witness: Water molecule atom lift reduces definitionally.
+public export
+0 prfWaterMoleculeAtomLift :
+  boxEq (totalHAtoms (AddM H2O (intToBoxInt 2) ZeroM)) (intToBoxInt 4) = True
+prfWaterMoleculeAtomLift = Refl
+
 ||| Combined audit verifying all molecular reaction kinetics and atom conservation.
 public export
 auditMolecularReactionKineticsProof : Bool
@@ -233,4 +394,7 @@ auditMolecularReactionKineticsProof =
   auditReactionKineticsProof &&
   auditWaterSynthesisConservation &&
   auditMethaneCombustionConservation &&
-  auditHaberBoschConservation
+  auditHaberBoschConservation &&
+  auditWaterSynthesisMultiTokenProof &&
+  auditMethaneCombustionMultiTokenProof &&
+  auditHaberBoschMultiTokenProof
