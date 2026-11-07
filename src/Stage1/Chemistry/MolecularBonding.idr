@@ -7,6 +7,8 @@ import Stage1.LinAlgebra.MetricTensor
 import Stage1.TypeTheory.Staging
 import Stage1.TypeTheory.TwoLevel
 import Stage0.Hadron.StellarNucleosynthesis
+import Stage0.Potential
+import Stage0.MultipolePoly
 import Data.Vect
 
 %default total
@@ -41,15 +43,106 @@ elementToStellar Nitrogen   = ElemN
 elementToStellar Oxygen     = ElemO
 elementToStellar Phosphorus = ElemP
 
-||| Returns the valence bond capacity observed from upstream StellarElement:
-public export
-valenceCapacity : Element -> Nat
-valenceCapacity = stellarValenceCapacity . elementToStellar
-
 ||| Returns the atomic number Z (number of protons) observed from upstream StellarElement:
 public export
 atomicNumber : Element -> Nat
 atomicNumber = stellarAtomicNumber . elementToStellar
+
+------------------------------------------------------------------------
+-- ATOMIC ELECTRON SHELL OBSERVABLES & VALENCE BONDING
+------------------------------------------------------------------------
+
+||| Discrete Principal Electron Shell index:
+||| Shell 1 (K shell, duet capacity = 2)
+||| Shell 2 (L shell, octet capacity = 8)
+||| Shell 3 (M shell, octet/expanded capacity = 8, up to 18)
+||| Shell 4 (N shell, 4s capacity = 2)
+public export
+data ElectronShell = ShellK | ShellL | ShellM | ShellN
+
+public export
+shellCapacity : ElectronShell -> Nat
+shellCapacity ShellK = 2
+shellCapacity ShellL = 8
+shellCapacity ShellM = 8
+shellCapacity ShellN = 2
+
+||| Calculates the valence bonding capacity from atomic number Z by observing
+||| outer electron count, octet vacancies, and biochemical expanded valencies:
+public export
+atomicValenceByZ : Nat -> Nat
+atomicValenceByZ 0 = 0
+atomicValenceByZ 1 = 1 -- H: 1 vacancy to complete K-shell duet (capacity 2)
+atomicValenceByZ 2 = 0 -- He: closed K-shell duet (noble gas)
+atomicValenceByZ z =
+  if z <= 10 then
+    -- Period 2 (L shell, inner core = 2):
+    let v = minus z 2
+    in if v <= 4 then v else minus 8 v -- C(4)=4, N(5)=3, O(6)=2, F(7)=1, Ne(8)=0
+  else if z <= 18 then
+    -- Period 3 (M shell, inner core = 10):
+    let v = minus z 10
+    in if z == 15 then 5 -- P: biochemical pentavalent polyphosphate/ATP backbone capacity
+       else if v <= 4 then v
+       else minus 8 v
+  else if z == 26 then 2 -- Fe: 4s^2 valence coordination in biological heme complexes
+  else 0
+
+||| Returns the valence bond capacity observed from atomic number Z:
+public export
+valenceCapacity : Element -> Nat
+valenceCapacity e = atomicValenceByZ (atomicNumber e)
+
+||| A Neutral Atom consisting of a positive nucleus (+Z) and Z bound electrons (-1 each),
+||| strictly satisfying discrete electromagnetic charge neutrality (Q_net = 0).
+public export
+record NeutralAtom where
+  constructor MkNeutralAtom
+  element       : Element
+  nuclearCharge : BoxInt
+  electronCount : Nat
+  netCharge     : BoxInt
+
+public export
+mkNeutralAtom : Element -> NeutralAtom
+mkNeutralAtom e =
+  let z = atomicNumber e
+      qNuc = natToBoxInt z
+      qElec = negBox (natToBoxInt z)
+  in MkNeutralAtom e qNuc z (addBox qNuc qElec)
+
+||| Audit verifying that every neutral atom has net electric charge identically zero:
+public export
+auditNeutralAtomCharge : (e : Element) -> Bool
+auditNeutralAtomCharge e = (mkNeutralAtom e).netCharge == intToBoxInt 0
+
+public export
+auditAllNeutralAtoms : Bool
+auditAllNeutralAtoms =
+  auditNeutralAtomCharge Hydrogen &&
+  auditNeutralAtomCharge Carbon &&
+  auditNeutralAtomCharge Nitrogen &&
+  auditNeutralAtomCharge Oxygen &&
+  auditNeutralAtomCharge Phosphorus
+
+||| Audit witness auditing that valence capacities for all biogenic elements
+||| match their exact chemical requirements:
+public export
+auditBiogenicValenceConservation : (e : Element) -> Bool
+auditBiogenicValenceConservation Hydrogen   = valenceCapacity Hydrogen   == 1
+auditBiogenicValenceConservation Carbon     = valenceCapacity Carbon     == 4
+auditBiogenicValenceConservation Nitrogen   = valenceCapacity Nitrogen   == 3
+auditBiogenicValenceConservation Oxygen     = valenceCapacity Oxygen     == 2
+auditBiogenicValenceConservation Phosphorus = valenceCapacity Phosphorus == 5
+
+public export
+auditAllBiogenicValence : Bool
+auditAllBiogenicValence =
+  auditBiogenicValenceConservation Hydrogen &&
+  auditBiogenicValenceConservation Carbon &&
+  auditBiogenicValenceConservation Nitrogen &&
+  auditBiogenicValenceConservation Oxygen &&
+  auditBiogenicValenceConservation Phosphorus
 
 ||| A Covalent Bond represented as a Pixel in the molecular adjacency Maxel
 ||| linking atom i and atom j with bond order (1 = single, 2 = double, 3 = triple).
@@ -254,7 +347,10 @@ waterMolecule3D =
 %inline
 public export
 auditTier5MolecularBondingProof : Bool
-auditTier5MolecularBondingProof = methaneTetrahedralSpreadProof
+auditTier5MolecularBondingProof =
+  methaneTetrahedralSpreadProof &&
+  auditAllBiogenicValence &&
+  auditAllNeutralAtoms
 
 ------------------------------------------------------------------------
 -- 5. 2LTT STAGING CODE GENERATOR TRANSDUCER

@@ -4,6 +4,7 @@ import Stage0.BoxInt
 import Stage1.Basis.Coordinate
 import Stage1.RationalTrig
 import Stage1.Chemistry.MolecularBonding
+import Stage0.MultipolePoly
 import Data.Vect
 import Data.List
 
@@ -33,6 +34,14 @@ Show HydrogenBond where
   show (MkHydrogenBond d h a e) =
     "H-Bond(" ++ show d ++ "-H" ++ show h ++ "···" ++ show a ++ 
     ", Energy=" ++ show e ++ "/10)"
+
+||| Evaluates the electrostatic dipole attraction potential of a hydrogen bond cochain
+||| at inverse distance quanta u using Degree-certified Electromagnetic Multipole polynomials:
+public export
+hBondDipolePotential : HydrogenBond -> BoxInt -> BoxInt
+hBondDipolePotential (MkHydrogenBond _ _ _ e) u =
+  let poly = multipolePotentialDepPoly 1 [intToBoxInt 0, natToBoxInt e]
+  in evalMultipolePotential poly u
 
 ||| Converts a list of hydrogen bonds into a non-covalent adjacency Maxel.
 public export

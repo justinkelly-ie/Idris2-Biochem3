@@ -3,7 +3,7 @@ version = 0.3.0
 authors = "Justin Kelly"
 brief   = "Layer 5a Molecular & Supramolecular Bonding Chemistry Library."
 
-depends = FinSc-Geometry, FinSc-Multiset, FinSc-Metric-Substrate, FinSc-Phase-Unfolding, FinSc-Nuclear-Matter, base, linear
+depends = FinSc-Geometry, FinSc-Multiset, FinSc-Metric-Substrate, FinSc-Phase-Unfolding, FinSc-Nuclear-Matter, FinSc-Electromagnetism, base, linear
 sourcedir = "src"
 
 modules = Chemistry,
