@@ -280,6 +280,35 @@ public export
 minBoxVal : BoxInt -> BoxInt -> BoxInt
 minBoxVal a b = if unwrapBox a <= unwrapBox b then a else b
 
+||| Start epoch of prebiotic volatile aggregation phase (k = 21):
+public export
+prebioticVolatilesStartEpoch : Nat
+prebioticVolatilesStartEpoch = 21
+
+||| End epoch of prebiotic volatile aggregation phase (k = 30):
+public export
+prebioticVolatilesEndEpoch : Nat
+prebioticVolatilesEndEpoch = 30
+
+||| Predicate classifying whether epoch index k falls within the prebiotic volatile phase:
+public export
+isPrebioticVolatilesEpoch : Nat -> Bool
+isPrebioticVolatilesEpoch k =
+  k >= prebioticVolatilesStartEpoch && k <= prebioticVolatilesEndEpoch
+
+||| Cosmological prebiotic volatile stoichiometric batch rates:
+public export
+record VolatilesStoichiometricRate where
+  constructor MkVolatilesRate
+  waterBatchRate   : BoxInt
+  co2BatchRate     : BoxInt
+  methaneBatchRate : BoxInt
+  ammoniaBatchRate : BoxInt
+
+public export
+canonicalVolatilesRate : VolatilesStoichiometricRate
+canonicalVolatilesRate = MkVolatilesRate (intToBoxInt 4) (intToBoxInt 2) (intToBoxInt 1) (intToBoxInt 1)
+
 ||| Stoichiometric prebiotic volatile aggregation at epochs k in [21, 30]:
 ||| Linearly consumes available Hydrogen, Oxygen, Carbon, and Nitrogen atoms in exact
 ||| stoichiometric ratios (2H + O -> H2O, C + 2O -> CO2, C + 4H -> CH4, N + 3H -> NH3)
@@ -292,20 +321,20 @@ stepPrebioticVolatilesStoichiometric :
   Multiset BoxInt MoleculeToken ->
   (Multiset BoxInt AtomToken, Multiset BoxInt MoleculeToken)
 stepPrebioticVolatilesStoichiometric k atoms mols =
-  if k >= 21 && k <= 30
-    then let (a1, m1, _) = transmuteMultisetBox (intToBoxInt 4)
+  if isPrebioticVolatilesEpoch k
+    then let (a1, m1, _) = transmuteMultisetBox canonicalVolatilesRate.waterBatchRate
                              (moleculeTokenToConstituents WaterMoleculeToken)
                              (AddM WaterMoleculeToken (intToBoxInt 1) ZeroM)
                              atoms mols
-             (a2, m2, _) = transmuteMultisetBox (intToBoxInt 2)
+             (a2, m2, _) = transmuteMultisetBox canonicalVolatilesRate.co2BatchRate
                              (moleculeTokenToConstituents CarbonDioxideToken)
                              (AddM CarbonDioxideToken (intToBoxInt 1) ZeroM)
                              a1 m1
-             (a3, m3, _) = transmuteMultisetBox (intToBoxInt 1)
+             (a3, m3, _) = transmuteMultisetBox canonicalVolatilesRate.methaneBatchRate
                              (moleculeTokenToConstituents MethaneToken)
                              (AddM MethaneToken (intToBoxInt 1) ZeroM)
                              a2 m2
-             (a4, m4, _) = transmuteMultisetBox (intToBoxInt 1)
+             (a4, m4, _) = transmuteMultisetBox canonicalVolatilesRate.ammoniaBatchRate
                              (moleculeTokenToConstituents AmmoniaToken)
                              (AddM AmmoniaToken (intToBoxInt 1) ZeroM)
                              a3 m3
