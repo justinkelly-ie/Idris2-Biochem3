@@ -138,5 +138,11 @@ prop_elementToAtomicNumberScaleTransform el =
 ||| Proof witness exporter for Chemistry ScaleTransform Plugin
 public export
 auditChemistryScaleTransformProof : Bool
-auditChemistryScaleTransformProof = True
+auditChemistryScaleTransformProof =
+  let t : MultisetTensor (ConcreteChemistryFunctor Nat) Nat
+      t = AddM (MkConcreteChemistryFunctor (MkConcreteAtomic 6) 1, 2) (intToBoxInt 1) ZeroM
+  in chemHomTensorInv (chemHomTensorIso t) == t &&
+     prop_elementToAtomicNumberScaleTransform Hydrogen &&
+     prop_elementToAtomicNumberScaleTransform Carbon &&
+     prop_elementToAtomicNumberScaleTransform Oxygen
 

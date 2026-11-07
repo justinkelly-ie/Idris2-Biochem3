@@ -53,4 +53,11 @@ moleculeToQuadStream species =
 ||| 2. Hodgkin-Huxley membrane action potentials conserve ion token counts.
 public export
 auditBiomolecularPipelineProof : Bool
-auditBiomolecularPipelineProof = True
+auditBiomolecularPipelineProof =
+  let u0 = MkUniverseState [intToBoxInt 1] [intToBoxInt 2] [intToBoxInt 3]
+      MkUniverseState vmAfter _ _ = ribosomalTranslation u0 [intToBoxInt 10, intToBoxInt 20, intToBoxInt 30]
+      vMem = hodgkinHuxleyPotential (intToBoxInt 55) (intToBoxInt (-70))
+      qs = moleculeToQuadStream (AddM "H2O" (intToBoxInt 2) ZeroM)
+  in length (toList vmAfter) == 4 &&
+     boxEq vMem (intToBoxInt 125) &&
+     boxEq (multisetSum qs.ellipticStream) (intToBoxInt 2)

@@ -4,6 +4,7 @@ import Stage0.BoxInt
 import Stage1.Order.Preorder
 import Stage1.MultisetDuality
 import Stage0.Multiset
+import Stage0.Token
 import Stage1.UnixelFraction
 import Stage1.MaxelTransform
 import Stage1.Math.LawAlgebra
@@ -192,4 +193,136 @@ stepPrebioticVolatiles k mols =
          (AddM MethaneToken (intToBoxInt 1)
          (AddM AmmoniaToken (intToBoxInt 1) mols)))
     else mols
+
+------------------------------------------------------------------------
+-- 6. STOICHIOMETRIC TOKEN-LIFTED VOLATILE AGGREGATION & MASS CONSERVATION
+------------------------------------------------------------------------
+
+||| Returns the mass number A (total nucleons) for an AtomToken.
+public export
+atomNucleonCount : AtomToken -> Nat
+atomNucleonCount HydrogenToken   = 1
+atomNucleonCount HeliumToken     = 4
+atomNucleonCount CarbonToken     = 12
+atomNucleonCount NitrogenToken   = 14
+atomNucleonCount OxygenToken     = 16
+atomNucleonCount PhosphorusToken = 31
+atomNucleonCount SulfurToken     = 32
+atomNucleonCount IronToken       = 56
+
+||| Maps an atomic token to its nucleon count multiset (Rule 03 §7):
+public export
+atomTokenToNucleonMultiset : Token AtomToken -> Multiset BoxInt Nat
+atomTokenToNucleonMultiset (MkToken tok) =
+  AddM (atomNucleonCount tok) (intToBoxInt 1) ZeroM
+
+||| Free monoid adjunction lifting AtomToken multisets into nucleon multisets:
+public export
+liftAtomToNucleons : Multiset BoxInt AtomToken -> Multiset BoxInt Nat
+liftAtomToNucleons = liftToken atomTokenToNucleonMultiset
+
+||| Homomorphic tally of total nucleons across an atomic element multiset.
+public export
+totalAtomNucleonCount : Multiset BoxInt AtomToken -> BoxInt
+totalAtomNucleonCount ZeroM = MkBoxInt 0
+totalAtomNucleonCount (AddM tok (MkBoxInt w) rest) =
+  addBox (MkBoxInt (cast (atomNucleonCount tok) * w)) (totalAtomNucleonCount rest)
+
+||| Returns the mass number A (total nucleons) for a MoleculeToken,
+||| matching its constituent atomic stoichiometry (H2O = 18, CO2 = 44, CH4 = 16, NH3 = 17, ATP = 491).
+public export
+moleculeNucleonCount : MoleculeToken -> Nat
+moleculeNucleonCount WaterMoleculeToken = 18
+moleculeNucleonCount CarbonDioxideToken = 44
+moleculeNucleonCount MethaneToken       = 16
+moleculeNucleonCount AmmoniaToken       = 17
+moleculeNucleonCount ATPBioToken        = 491
+
+||| Maps a molecule token to its constituent AtomToken multiset via Free Adjunction generator:
+public export
+moleculeTokenToAtomMultiset : Token MoleculeToken -> Multiset BoxInt AtomToken
+moleculeTokenToAtomMultiset (MkToken mol) = moleculeTokenToConstituents mol
+
+||| Free monoid adjunction lifting a MoleculeToken multiset into its constituent AtomToken multiset:
+public export
+liftMoleculeToAtoms : Multiset BoxInt MoleculeToken -> Multiset BoxInt AtomToken
+liftMoleculeToAtoms = liftToken moleculeTokenToAtomMultiset
+
+||| Homomorphic tally of total nucleons across a volatile molecule multiset.
+public export
+totalMoleculeNucleonCount : Multiset BoxInt MoleculeToken -> BoxInt
+totalMoleculeNucleonCount ZeroM = MkBoxInt 0
+totalMoleculeNucleonCount (AddM tok (MkBoxInt w) rest) =
+  addBox (MkBoxInt (cast (moleculeNucleonCount tok) * w)) (totalMoleculeNucleonCount rest)
+
+||| Helper: Decrements a token species count from a multiset safely without negative weights.
+public export
+decrementToken : Eq s => s -> BoxInt -> Multiset BoxInt s -> (Multiset BoxInt s, BoxInt)
+decrementToken sp needed m =
+  let cur = lookupCountBox sp m
+      actual = if cur >= needed then needed else cur
+      rem = cur - actual
+  in (update sp rem m, actual)
+  where
+    removeAll : s -> Multiset BoxInt s -> Multiset BoxInt s
+    removeAll x ZeroM = ZeroM
+    removeAll x (AddM k m rest) =
+      if k == x then removeAll x rest else AddM k m (removeAll x rest)
+
+    update : s -> BoxInt -> Multiset BoxInt s -> Multiset BoxInt s
+    update x v ZeroM = if boxIsZero v then ZeroM else AddM x v ZeroM
+    update x v (AddM k m rest) =
+      if k == x
+        then (if boxIsZero v then removeAll x rest else AddM x v (removeAll x rest))
+        else AddM k m (update x v rest)
+
+public export
+minBoxVal : BoxInt -> BoxInt -> BoxInt
+minBoxVal a b = if unwrapBox a <= unwrapBox b then a else b
+
+||| Stoichiometric prebiotic volatile aggregation at epochs k in [21, 30]:
+||| Linearly consumes available Hydrogen, Oxygen, Carbon, and Nitrogen atoms in exact
+||| stoichiometric ratios (2H + O -> H2O, C + 2O -> CO2, C + 4H -> CH4, N + 3H -> NH3)
+||| via transmuteMultisetBox and moleculeTokenToConstituents,
+||| strictly conserving total nucleon mass across the Atom -> Molecule transition.
+public export
+stepPrebioticVolatilesStoichiometric :
+  (k : Nat) ->
+  Multiset BoxInt AtomToken ->
+  Multiset BoxInt MoleculeToken ->
+  (Multiset BoxInt AtomToken, Multiset BoxInt MoleculeToken)
+stepPrebioticVolatilesStoichiometric k atoms mols =
+  if k >= 21 && k <= 30
+    then let (a1, m1, _) = transmuteMultisetBox (intToBoxInt 4)
+                             (moleculeTokenToConstituents WaterMoleculeToken)
+                             (AddM WaterMoleculeToken (intToBoxInt 1) ZeroM)
+                             atoms mols
+             (a2, m2, _) = transmuteMultisetBox (intToBoxInt 2)
+                             (moleculeTokenToConstituents CarbonDioxideToken)
+                             (AddM CarbonDioxideToken (intToBoxInt 1) ZeroM)
+                             a1 m1
+             (a3, m3, _) = transmuteMultisetBox (intToBoxInt 1)
+                             (moleculeTokenToConstituents MethaneToken)
+                             (AddM MethaneToken (intToBoxInt 1) ZeroM)
+                             a2 m2
+             (a4, m4, _) = transmuteMultisetBox (intToBoxInt 1)
+                             (moleculeTokenToConstituents AmmoniaToken)
+                             (AddM AmmoniaToken (intToBoxInt 1) ZeroM)
+                             a3 m3
+         in (a4, m4)
+    else (atoms, mols)
+
+||| Audits that stepPrebioticVolatilesStoichiometric strictly conserves total nucleon count.
+public export
+auditStoichiometricVolatileAggregationProof : Bool
+auditStoichiometricVolatileAggregationProof =
+  let initAtoms = AddM HydrogenToken (intToBoxInt 10)
+                    (AddM OxygenToken (intToBoxInt 4)
+                    (AddM CarbonToken (intToBoxInt 2) ZeroM))
+      initMols  = ZeroM
+      beforeN   = totalAtomNucleonCount initAtoms + totalMoleculeNucleonCount initMols
+      (remA, nextM) = stepPrebioticVolatilesStoichiometric 21 initAtoms initMols
+      afterN    = totalAtomNucleonCount remA + totalMoleculeNucleonCount nextM
+  in boxEq beforeN afterN && boxEq (totalAtomNucleonCount (liftMoleculeToAtoms nextM) + totalAtomNucleonCount remA) beforeN
+
 
