@@ -139,6 +139,7 @@ atomTokenToElement HydrogenToken   = Just Hydrogen
 atomTokenToElement CarbonToken     = Just Carbon
 atomTokenToElement NitrogenToken   = Just Nitrogen
 atomTokenToElement OxygenToken     = Just Oxygen
+atomTokenToElement PhosphorusToken = Just Phosphorus
 atomTokenToElement _               = Nothing
 
 ||| Converts an AtomToken into a constructive AtomicElement equipped with exact Z and mass tokens:

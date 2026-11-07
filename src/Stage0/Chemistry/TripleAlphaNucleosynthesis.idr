@@ -2,30 +2,14 @@ module Stage0.Chemistry.TripleAlphaNucleosynthesis
 
 import Stage0.BoxInt
 import Stage0.Multiset
+import Stage0.Hadron.StellarNucleosynthesis
+import Stage0.Hadron.AlphaReplication
 import Data.List
-
-
 
 %default total
 
 ------------------------------------------------------------------------
 -- 1. LAW 52: DISCRETE TRIPLE-ALPHA CARBON & PHOSPHORUS NUCLEOSYNTHESIS
-------------------------------------------------------------------------
-
-||| Evaluates Triple-Alpha fusion mass token conservation: 3 * Alpha (108) = Carbon-12 (324).
-%inline
-public export
-tripleAlphaFusionTokens : BoxInt -> BoxInt
-tripleAlphaFusionTokens alphaMass = intToBoxInt 3 * alphaMass
-
-||| Evaluates Phosphorus-31 synthesis token count (837 tokens = 31 * 27).
-%inline
-public export
-phosphorus31MassTokens : BoxInt
-phosphorus31MassTokens = intToBoxInt 837
-
-------------------------------------------------------------------------
--- 1B. PURE MULTISET ISOTOPE REACTION STOICHIOMETRY
 ------------------------------------------------------------------------
 
 ||| Fundamental Isotope Token Carrier for Stellar Nucleosynthesis
@@ -39,12 +23,29 @@ Eq IsotopeToken where
   Phosphorus31  == Phosphorus31  = True
   _             == _             = False
 
-||| Evaluates total mass token count for an Isotope token.
+||| Canonical embedding of IsotopeTokens into upstream StellarElement nuclides:
+public export
+isotopeToStellar : IsotopeToken -> StellarElement
+isotopeToStellar AlphaParticle = ElemHe
+isotopeToStellar Carbon12      = ElemC
+isotopeToStellar Phosphorus31  = ElemP
+
+||| Evaluates total mass token count observed from upstream StellarElement (A * 27):
 public export
 isotopeMass : IsotopeToken -> BoxInt
-isotopeMass AlphaParticle = intToBoxInt 108   -- 4 amu = 108 primorial mass tokens
-isotopeMass Carbon12      = intToBoxInt 324   -- 12 amu = 324 primorial mass tokens
-isotopeMass Phosphorus31  = intToBoxInt 837   -- 31 amu = 837 primorial mass tokens
+isotopeMass iso = natToBoxInt (stellarNucleonCount (isotopeToStellar iso) * 27)
+
+||| Evaluates Triple-Alpha fusion mass token conservation: 3 * Alpha (108) = Carbon-12 (324).
+%inline
+public export
+tripleAlphaFusionTokens : BoxInt -> BoxInt
+tripleAlphaFusionTokens alphaMass = intToBoxInt 3 * alphaMass
+
+||| Evaluates Phosphorus-31 synthesis token count (837 tokens = 31 * 27) observed from upstream:
+%inline
+public export
+phosphorus31MassTokens : BoxInt
+phosphorus31MassTokens = isotopeMass Phosphorus31
 
 ||| Computes total mass of an Isotope multiset.
 public export

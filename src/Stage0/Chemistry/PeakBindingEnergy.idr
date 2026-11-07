@@ -2,6 +2,8 @@ module Stage0.Chemistry.PeakBindingEnergy
 
 import Stage0.BoxInt
 import Stage1.UnixelFraction
+import Stage1.Hadron.StellarNuclei
+import Stage0.Hadron.StellarNucleosynthesis
 import Data.List
 
 %default total
@@ -10,17 +12,17 @@ import Data.List
 -- 1. LAW 53: DISCRETE STELLAR NUCLEOSYNTHESIS & IRON-56 PEAK BINDING
 ------------------------------------------------------------------------
 
-||| Evaluates Iron-56 nucleus mass tokens (1512 tokens = 56 nucleons * 27 tokens/nucleon).
+||| Evaluates Iron-56 nucleus mass tokens (1512 tokens = 56 nucleons * 27 tokens/nucleon) observed from upstream:
 %inline
 public export
 iron56MassTokens : BoxInt
-iron56MassTokens = intToBoxInt 1512
+iron56MassTokens = stellarNucleusMassTokens Iron56
 
 ||| Verifies maximum binding energy peak per nucleon at Iron-56 (56 amu).
 %inline
 public export
 isIron56BindingPeak : BoxInt -> Bool
-isIron56BindingPeak m = m == intToBoxInt 1512
+isIron56BindingPeak m = m == stellarNucleusMassTokens Iron56
 
 ||| Discrete nuclear species defined by mass number A and charge number Z.
 public export
@@ -36,15 +38,15 @@ specDeuteron = MkNuclearSpecies "2H" 2 1
 
 public export
 specHelium4 : NuclearSpecies
-specHelium4 = MkNuclearSpecies "4He" 4 2
+specHelium4 = MkNuclearSpecies "4He" (stellarNucleonCount ElemHe) (stellarAtomicNumber ElemHe)
 
 public export
 specCarbon12 : NuclearSpecies
-specCarbon12 = MkNuclearSpecies "12C" 12 6
+specCarbon12 = MkNuclearSpecies "12C" (stellarNucleonCount ElemC) (stellarAtomicNumber ElemC)
 
 public export
 specIron56 : NuclearSpecies
-specIron56 = MkNuclearSpecies "56Fe" 56 26
+specIron56 = MkNuclearSpecies "56Fe" (stellarNucleonCount ElemFe) (stellarAtomicNumber ElemFe)
 
 public export
 specUranium238 : NuclearSpecies

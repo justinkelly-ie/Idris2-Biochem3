@@ -7,6 +7,8 @@ import Stage0.Chemistry.MolecularAggregation
 import Stage1.UnixelFraction
 import Stage1.Chemistry.MolecularBonding
 import Stage1.Chemistry.WatsonCrickBasePairing
+import Stage0.Hadron.StellarNucleosynthesis
+import Stage1.Hadron.StellarNuclei
 import Data.List
 
 %default total
@@ -49,10 +51,10 @@ Show MacromoleculeSpec where
   show Iron56HeavyNucleus     = "56Fe Heavy Nucleus (1512 Tokens)"
   show ATPMetabolicCarrier    = "ATP Metabolic Carrier (25Q)"
 
-||| Computes exact fundamental mass token count for an Iron-56 nucleus (56 nucleons * 27 = 1512 tokens).
+||| Computes exact fundamental mass token count for an Iron-56 nucleus observed from upstream NuclearMatter:
 public export
 iron56MassTokens : BoxInt
-iron56MassTokens = intToBoxInt 1512
+iron56MassTokens = stellarNucleusMassTokens Iron56
 
 ||| Computes total hydrogen bond capacity of an RNA strand with n base pairs.
 public export
@@ -109,7 +111,7 @@ macromoleculeNucleonCount : MacromoleculeSpec -> Nat
 macromoleculeNucleonCount LipidBilayerMembrane   = 34
 macromoleculeNucleonCount RNADoubleHelix         = 36
 macromoleculeNucleonCount CatalyticEnzymeComplex = 44
-macromoleculeNucleonCount Iron56HeavyNucleus     = 56
+macromoleculeNucleonCount Iron56HeavyNucleus     = stellarNucleonCount ElemFe
 macromoleculeNucleonCount ATPMetabolicCarrier    = 0
 
 ||| Maps a MacromoleculeSpec token into its constituent volatile MoleculeToken multiset:

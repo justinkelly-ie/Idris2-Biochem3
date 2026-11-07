@@ -6,45 +6,50 @@ import Stage1.RationalTrig
 import Stage1.LinAlgebra.MetricTensor
 import Stage1.TypeTheory.Staging
 import Stage1.TypeTheory.TwoLevel
+import Stage0.Hadron.StellarNucleosynthesis
 import Data.Vect
-
 
 %default total
 
 ||| Atomic Element representation with exact valence electron capacity.
 public export
-data Element = Hydrogen | Carbon | Nitrogen | Oxygen
+data Element = Hydrogen | Carbon | Nitrogen | Oxygen | Phosphorus
 
 public export
 Eq Element where
-  Hydrogen == Hydrogen = True
-  Carbon   == Carbon   = True
-  Nitrogen == Nitrogen = True
-  Oxygen   == Oxygen   = True
-  _        == _        = False
+  Hydrogen   == Hydrogen   = True
+  Carbon     == Carbon     = True
+  Nitrogen   == Nitrogen   = True
+  Oxygen     == Oxygen     = True
+  Phosphorus == Phosphorus = True
+  _          == _          = False
 
 public export
 Show Element where
-  show Hydrogen = "H"
-  show Carbon   = "C"
-  show Nitrogen = "N"
-  show Oxygen   = "O"
+  show Hydrogen   = "H"
+  show Carbon     = "C"
+  show Nitrogen   = "N"
+  show Oxygen     = "O"
+  show Phosphorus = "P"
 
-||| Returns the valence bond capacity (number of covalent bond slots) for each element.
+||| Canonical embedding of chemical elements into upstream stellar nucleosynthesis products:
+public export
+elementToStellar : Element -> StellarElement
+elementToStellar Hydrogen   = ElemH
+elementToStellar Carbon     = ElemC
+elementToStellar Nitrogen   = ElemN
+elementToStellar Oxygen     = ElemO
+elementToStellar Phosphorus = ElemP
+
+||| Returns the valence bond capacity observed from upstream StellarElement:
 public export
 valenceCapacity : Element -> Nat
-valenceCapacity Hydrogen = 1
-valenceCapacity Carbon   = 4
-valenceCapacity Nitrogen = 3
-valenceCapacity Oxygen   = 2
+valenceCapacity = stellarValenceCapacity . elementToStellar
 
-||| Returns the atomic number Z (number of protons) for each element.
+||| Returns the atomic number Z (number of protons) observed from upstream StellarElement:
 public export
 atomicNumber : Element -> Nat
-atomicNumber Hydrogen = 1
-atomicNumber Carbon   = 6
-atomicNumber Nitrogen = 7
-atomicNumber Oxygen   = 8
+atomicNumber = stellarAtomicNumber . elementToStellar
 
 ||| A Covalent Bond represented as a Pixel in the molecular adjacency Maxel
 ||| linking atom i and atom j with bond order (1 = single, 2 = double, 3 = triple).
