@@ -12,8 +12,8 @@ modules = Chemistry,
           Stage0.Chemistry.MolecularAggregation,
           Stage0.Chemistry.PlasmaRecombination,
           Stage0.Chemistry.ReactionKinetics,
-          Stage1.Chemistry.Biomolecules,
           Stage1.Chemistry.HydrogenBonding,
           Stage1.Chemistry.MacromolecularChirality,
           Stage1.Chemistry.MolecularBonding,
-          Stage1.Chemistry.WatsonCrickBasePairing
+          Stage1.Chemistry.WatsonCrickBasePairing,
+          Stage1.Chemistry.Biomolecules

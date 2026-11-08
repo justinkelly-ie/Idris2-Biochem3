@@ -4,6 +4,8 @@ import Stage0.BoxInt
 import Stage0.Multiset
 import Stage0.UniverseState
 import Stage1.QuadStream
+import public Stage1.Chemistry.MolecularBonding
+import public Stage1.Chemistry.WatsonCrickBasePairing
 import Data.Vect
 
 %default total

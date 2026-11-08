@@ -17,7 +17,7 @@ import Data.Vect
 
 ||| Atomic Element representation with exact valence electron capacity.
 public export
-data Element = Hydrogen | Carbon | Nitrogen | Oxygen | Phosphorus
+data Element = Hydrogen | Carbon | Nitrogen | Oxygen | Phosphorus | Sulfur
 
 public export
 Eq Element where
@@ -26,6 +26,7 @@ Eq Element where
   Nitrogen   == Nitrogen   = True
   Oxygen     == Oxygen     = True
   Phosphorus == Phosphorus = True
+  Sulfur     == Sulfur     = True
   _          == _          = False
 
 public export
@@ -35,6 +36,7 @@ Show Element where
   show Nitrogen   = "N"
   show Oxygen     = "O"
   show Phosphorus = "P"
+  show Sulfur     = "S"
 
 ||| Canonical embedding of chemical elements into upstream stellar nucleosynthesis products:
 public export
@@ -44,25 +46,56 @@ elementToStellar Carbon     = ElemC
 elementToStellar Nitrogen   = ElemN
 elementToStellar Oxygen     = ElemO
 elementToStellar Phosphorus = ElemP
+elementToStellar Sulfur     = ElemS
 
 ||| Canonical embedding of chemical elements into the certified dependent Nuclide carrier:
 public export
 elementNuclide : Element -> (z : Nat ** n : Nat ** Nuclide z n)
 elementNuclide e = stellarNuclide (elementToStellar e)
 
-||| Returns the atomic number Z (number of protons) observed from constituent nuclear hadrons:
+||| Returns the atomic number Z (number of protons) observed from constituent nuclear hadrons.
+||| Monomorphic pattern-matched evaluator definitionally reducible in the unifier (Rule 01 & Rule 03 §8).
 public export
 atomicNumber : Element -> Nat
-atomicNumber elem =
-  let (z ** _ ** _) = elementNuclide elem
-  in z
+atomicNumber Hydrogen   = 1
+atomicNumber Carbon     = 6
+atomicNumber Nitrogen   = 7
+atomicNumber Oxygen     = 8
+atomicNumber Phosphorus = 15
+atomicNumber Sulfur     = 16
+
+||| Formal proof certifying that atomicNumber identically matches the proton count in the L-1 Nuclide (Rule 03 §8):
+public export
+0 prfAtomicNumberMatchesNuclide : (elem : Element) ->
+  let (z ** _ ** _) = elementNuclide elem in atomicNumber elem = z
+prfAtomicNumberMatchesNuclide Hydrogen   = Refl
+prfAtomicNumberMatchesNuclide Carbon     = Refl
+prfAtomicNumberMatchesNuclide Nitrogen   = Refl
+prfAtomicNumberMatchesNuclide Oxygen     = Refl
+prfAtomicNumberMatchesNuclide Phosphorus = Refl
+prfAtomicNumberMatchesNuclide Sulfur     = Refl
 
 ||| Atomic mass number A (nucleons: protons + neutrons) observed directly from constituent nuclear hadrons: A = Z + N.
+||| Monomorphic pattern-matched evaluator definitionally reducible in the unifier (Rule 01 & Rule 03 §8).
 public export
 elementMassNumber : Element -> Nat
-elementMassNumber elem =
-  let (_ ** _ ** nuc) = elementNuclide elem
-  in nuclideMassNumber nuc
+elementMassNumber Hydrogen   = 1
+elementMassNumber Carbon     = 12
+elementMassNumber Nitrogen   = 14
+elementMassNumber Oxygen     = 16
+elementMassNumber Phosphorus = 31
+elementMassNumber Sulfur     = 32
+
+||| Formal proof certifying that elementMassNumber identically matches the nucleon count in the L-1 Nuclide (Rule 03 §8):
+public export
+0 prfElementMassMatchesNuclide : (elem : Element) ->
+  let (_ ** _ ** nuc) = elementNuclide elem in elementMassNumber elem = nuclideMassNumber nuc
+prfElementMassMatchesNuclide Hydrogen   = Refl
+prfElementMassMatchesNuclide Carbon     = Refl
+prfElementMassMatchesNuclide Nitrogen   = Refl
+prfElementMassMatchesNuclide Oxygen     = Refl
+prfElementMassMatchesNuclide Phosphorus = Refl
+prfElementMassMatchesNuclide Sulfur     = Refl
 
 ||| Fundamental mass tokens for an Element observed directly from the underlying nuclide: A * ellipticLatticeCapacity.
 public export
@@ -178,6 +211,7 @@ prfNeutralAtomChargeZero Carbon     = Refl
 prfNeutralAtomChargeZero Nitrogen   = Refl
 prfNeutralAtomChargeZero Oxygen     = Refl
 prfNeutralAtomChargeZero Phosphorus = Refl
+prfNeutralAtomChargeZero Sulfur     = Refl
 
 ||| Audit verifying that every neutral atom has net electric charge identically zero:
 public export
@@ -191,7 +225,8 @@ auditAllNeutralAtoms =
   auditNeutralAtomCharge Carbon &&
   auditNeutralAtomCharge Nitrogen &&
   auditNeutralAtomCharge Oxygen &&
-  auditNeutralAtomCharge Phosphorus
+  auditNeutralAtomCharge Phosphorus &&
+  auditNeutralAtomCharge Sulfur
 
 ||| Audit witness auditing that valence capacities for all biogenic elements
 ||| match their exact chemical requirements:
@@ -202,6 +237,7 @@ auditBiogenicValenceConservation Carbon     = valenceCapacity Carbon     == 4
 auditBiogenicValenceConservation Nitrogen   = valenceCapacity Nitrogen   == 3
 auditBiogenicValenceConservation Oxygen     = valenceCapacity Oxygen     == 2
 auditBiogenicValenceConservation Phosphorus = valenceCapacity Phosphorus == 5
+auditBiogenicValenceConservation Sulfur     = valenceCapacity Sulfur     == 2
 
 public export
 auditAllBiogenicValence : Bool
@@ -210,7 +246,8 @@ auditAllBiogenicValence =
   auditBiogenicValenceConservation Carbon &&
   auditBiogenicValenceConservation Nitrogen &&
   auditBiogenicValenceConservation Oxygen &&
-  auditBiogenicValenceConservation Phosphorus
+  auditBiogenicValenceConservation Phosphorus &&
+  auditBiogenicValenceConservation Sulfur
 
 ||| A Covalent Bond represented as a Pixel in the molecular adjacency Maxel
 ||| linking atom i and atom j with bond order (1 = single, 2 = double, 3 = triple).
@@ -332,6 +369,15 @@ public export
 certifiedCarbonDioxideMolecule : CertifiedNeutralMolecule 3
 certifiedCarbonDioxideMolecule = MkCertifiedNeutralMolecule saturatedCarbonDioxide Refl
 
+public export
+saturatedHydrogenSulfide : SaturatedMolecule 3
+saturatedHydrogenSulfide =
+  MkSaturatedMolecule "H2S" [Sulfur, Hydrogen, Hydrogen] [MkCovalentBond 1 2 1, MkCovalentBond 1 3 1] Refl
+
+public export
+certifiedHydrogenSulfideMolecule : CertifiedNeutralMolecule 3
+certifiedHydrogenSulfideMolecule = MkCertifiedNeutralMolecule saturatedHydrogenSulfide Refl
+
 ||| Audit witness verifying that all canonical certified neutral molecules have net electric charge 0:
 public export
 auditCertifiedNeutralMoleculesProof : Bool
@@ -339,7 +385,8 @@ auditCertifiedNeutralMoleculesProof =
   boxEq (elementsNetChargeThirds saturatedWater.elements) (intToBoxInt 0) &&
   boxEq (elementsNetChargeThirds saturatedMethane.elements) (intToBoxInt 0) &&
   boxEq (elementsNetChargeThirds saturatedAmmonia.elements) (intToBoxInt 0) &&
-  boxEq (elementsNetChargeThirds saturatedCarbonDioxide.elements) (intToBoxInt 0)
+  boxEq (elementsNetChargeThirds saturatedCarbonDioxide.elements) (intToBoxInt 0) &&
+  boxEq (elementsNetChargeThirds saturatedHydrogenSulfide.elements) (intToBoxInt 0)
 
 -- ========================================================
 -- CANONICAL MOLECULAR FORMATIONS & INVARIANTS
