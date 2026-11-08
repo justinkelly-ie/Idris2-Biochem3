@@ -19,6 +19,21 @@ import Data.Vect
 public export
 data Element = Hydrogen | Carbon | Nitrogen | Oxygen | Phosphorus
 
+||| Atomic mass number A (nucleons: protons + neutrons) for an Element.
+public export
+elementMassNumber : Element -> Nat
+elementMassNumber Hydrogen   = 1
+elementMassNumber Carbon     = 12
+elementMassNumber Nitrogen   = 14
+elementMassNumber Oxygen     = 16
+elementMassNumber Phosphorus = 31
+
+||| Fundamental mass tokens for an Element: A * ellipticLatticeCapacity.
+public export
+elementMassTokens : Element -> BoxInt
+elementMassTokens el =
+  intToBoxInt (cast (elementMassNumber el * ellipticLatticeCapacity))
+
 public export
 Eq Element where
   Hydrogen   == Hydrogen   = True
@@ -255,6 +270,18 @@ saturatedMethane =
 public export
 waterMolecule : Molecule 3
 waterMolecule = saturatedToMolecule saturatedWater
+
+||| Total nucleon mass number (AMU) of a Molecule: sum of constituent elements' mass numbers.
+public export
+moleculeMassNumber : Molecule n -> Nat
+moleculeMassNumber (MkMolecule _ elems _) =
+  foldl (+) 0 (map elementMassNumber elems)
+
+||| Total fundamental tokens of a Molecule: sum of constituent elements' mass tokens.
+public export
+moleculeMassTokens : Molecule n -> BoxInt
+moleculeMassTokens mol =
+  intToBoxInt (cast (moleculeMassNumber mol * ellipticLatticeCapacity))
 
 ||| Water Molecule Archimedes Quadrea Invariant:
 ||| Evaluates Archimedes' Function A(Q1, Q2, Q3) over the O-H (Q1=1), O-H (Q2=1), and H-H (Q3=3) quadrances.
