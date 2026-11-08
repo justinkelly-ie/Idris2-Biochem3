@@ -19,21 +19,6 @@ import Data.Vect
 public export
 data Element = Hydrogen | Carbon | Nitrogen | Oxygen | Phosphorus
 
-||| Atomic mass number A (nucleons: protons + neutrons) for an Element.
-public export
-elementMassNumber : Element -> Nat
-elementMassNumber Hydrogen   = 1
-elementMassNumber Carbon     = 12
-elementMassNumber Nitrogen   = 14
-elementMassNumber Oxygen     = 16
-elementMassNumber Phosphorus = 31
-
-||| Fundamental mass tokens for an Element: A * ellipticLatticeCapacity.
-public export
-elementMassTokens : Element -> BoxInt
-elementMassTokens el =
-  intToBoxInt (cast (elementMassNumber el * ellipticLatticeCapacity))
-
 public export
 Eq Element where
   Hydrogen   == Hydrogen   = True
@@ -65,10 +50,26 @@ public export
 elementNuclide : Element -> (z : Nat ** n : Nat ** Nuclide z n)
 elementNuclide e = stellarNuclide (elementToStellar e)
 
-||| Returns the atomic number Z (number of protons) observed from upstream StellarElement:
+||| Returns the atomic number Z (number of protons) observed from constituent nuclear hadrons:
 public export
 atomicNumber : Element -> Nat
-atomicNumber = stellarAtomicNumber . elementToStellar
+atomicNumber elem =
+  let (z ** _ ** _) = elementNuclide elem
+  in z
+
+||| Atomic mass number A (nucleons: protons + neutrons) observed directly from constituent nuclear hadrons: A = Z + N.
+public export
+elementMassNumber : Element -> Nat
+elementMassNumber elem =
+  let (_ ** _ ** nuc) = elementNuclide elem
+  in nuclideMassNumber nuc
+
+||| Fundamental mass tokens for an Element observed directly from the underlying nuclide: A * ellipticLatticeCapacity.
+public export
+elementMassTokens : Element -> BoxInt
+elementMassTokens elem =
+  let (_ ** _ ** nuc) = elementNuclide elem
+  in nuclideMassTokens nuc
 
 ------------------------------------------------------------------------
 -- ATOMIC ELECTRON SHELL OBSERVABLES & VALENCE BONDING
