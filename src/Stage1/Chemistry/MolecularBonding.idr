@@ -7,6 +7,8 @@ import Stage1.LinAlgebra.MetricTensor
 import Stage1.TypeTheory.Staging
 import Stage1.TypeTheory.TwoLevel
 import Stage0.Hadron.StellarNucleosynthesis
+import Stage1.Hadron.StandardModel
+import Stage1.Hadron.HadronicConfinement
 import Stage0.Potential
 import Stage0.MultipolePoly
 import Data.Vect
@@ -42,6 +44,11 @@ elementToStellar Carbon     = ElemC
 elementToStellar Nitrogen   = ElemN
 elementToStellar Oxygen     = ElemO
 elementToStellar Phosphorus = ElemP
+
+||| Canonical embedding of chemical elements into the certified dependent Nuclide carrier:
+public export
+elementNuclide : Element -> (z : Nat ** n : Nat ** Nuclide z n)
+elementNuclide e = stellarNuclide (elementToStellar e)
 
 ||| Returns the atomic number Z (number of protons) observed from upstream StellarElement:
 public export
@@ -93,28 +100,49 @@ public export
 valenceCapacity : Element -> Nat
 valenceCapacity e = atomicValenceByZ (atomicNumber e)
 
-||| A Neutral Atom consisting of a positive nucleus (+Z) and Z bound electrons (-1 each),
-||| strictly satisfying discrete electromagnetic charge neutrality (Q_net = 0).
+||| A Certified Neutral Atom bundling its upstream Nuclide, bound SM Electrons,
+||| and certifying exact charge neutrality directly from constituent quarks and leptons.
 public export
 record NeutralAtom where
   constructor MkNeutralAtom
-  element       : Element
-  nuclearCharge : BoxInt
-  electronCount : Nat
-  netCharge     : BoxInt
+  element          : Element
+  protons          : Nat
+  neutrons         : Nat
+  electrons        : Nat
+  nuclide          : Nuclide protons neutrons
+  electronMultiset : Multiset BoxInt SMFermion
 
 public export
 mkNeutralAtom : Element -> NeutralAtom
-mkNeutralAtom e =
-  let z = atomicNumber e
-      qNuc = natToBoxInt z
-      qElec = negBox (natToBoxInt z)
-  in MkNeutralAtom e qNuc z (addBox qNuc qElec)
+mkNeutralAtom Hydrogen   = MkNeutralAtom Hydrogen 1 0 1 (mkNuclide 1 0 "H") (AddM LepE (intToBoxInt 1) ZeroM)
+mkNeutralAtom Carbon     = MkNeutralAtom Carbon 6 6 6 (alphaLadderNuclide 3 "C") (AddM LepE (intToBoxInt 6) ZeroM)
+mkNeutralAtom Nitrogen   = MkNeutralAtom Nitrogen 7 7 7 (mkNuclide 7 7 "N") (AddM LepE (intToBoxInt 7) ZeroM)
+mkNeutralAtom Oxygen     = MkNeutralAtom Oxygen 8 8 8 (alphaLadderNuclide 4 "O") (AddM LepE (intToBoxInt 8) ZeroM)
+mkNeutralAtom Phosphorus = MkNeutralAtom Phosphorus 15 16 15 (mkNuclide 15 16 "P") (AddM LepE (intToBoxInt 15) ZeroM)
+
+||| Evaluates total electromagnetic charge of a NeutralAtom in 1/3 e units:
+||| Sum of quark charges (+3z) + sum of electron lepton charges (-3z) = 0.
+public export
+atomNetChargeThirds : NeutralAtom -> BoxInt
+atomNetChargeThirds (MkNeutralAtom el p n e nuc elecs) =
+  let qQuarks = quarkMultisetElectricChargeThirds (nuclideQuarks nuc)
+      qElecs  = mulBox (intToBoxInt (-3)) (natToBoxInt e)
+  in addBox qQuarks qElecs
+
+||| Compile-time proof witness: Every NeutralAtom has net electric charge identically zero (0 e = 0 thirds).
+public export
+0 prfNeutralAtomChargeZero : (e : Element) ->
+  atomNetChargeThirds (mkNeutralAtom e) = intToBoxInt 0
+prfNeutralAtomChargeZero Hydrogen   = Refl
+prfNeutralAtomChargeZero Carbon     = Refl
+prfNeutralAtomChargeZero Nitrogen   = Refl
+prfNeutralAtomChargeZero Oxygen     = Refl
+prfNeutralAtomChargeZero Phosphorus = Refl
 
 ||| Audit verifying that every neutral atom has net electric charge identically zero:
 public export
 auditNeutralAtomCharge : (e : Element) -> Bool
-auditNeutralAtomCharge e = (mkNeutralAtom e).netCharge == intToBoxInt 0
+auditNeutralAtomCharge e = atomNetChargeThirds (mkNeutralAtom e) == intToBoxInt 0
 
 public export
 auditAllNeutralAtoms : Bool
@@ -189,6 +217,36 @@ isSaturatedMolecule : {n : Nat} -> Vect n Element -> List CovalentBond -> Bool
 isSaturatedMolecule elems bonds =
   (2 * totalBondOrders bonds) == totalValenceDemand elems
 
+||| A Certified Saturated Molecule bundling molecular geometry with a proof of exact octet/duet satisfaction:
+||| 2 * totalBondOrders = totalValenceDemand.
+public export
+record SaturatedMolecule (numAtoms : Nat) where
+  constructor MkSaturatedMolecule
+  formula         : String
+  elements        : Vect numAtoms Element
+  bonds           : List CovalentBond
+  0 prfSaturation : (2 * totalBondOrders bonds) = totalValenceDemand elements
+
+||| Projects a SaturatedMolecule into its canonical Molecule graph.
+public export
+saturatedToMolecule : SaturatedMolecule n -> Molecule n
+saturatedToMolecule (MkSaturatedMolecule form elems bnds _) =
+  MkMolecule form elems (bondsToMaxel bnds)
+
+public export
+saturatedWater : SaturatedMolecule 3
+saturatedWater =
+  MkSaturatedMolecule "H2O" [Oxygen, Hydrogen, Hydrogen] [MkCovalentBond 1 2 1, MkCovalentBond 1 3 1] Refl
+
+public export
+saturatedMethane : SaturatedMolecule 5
+saturatedMethane =
+  MkSaturatedMolecule "CH4" [Carbon, Hydrogen, Hydrogen, Hydrogen, Hydrogen]
+    [ MkCovalentBond 1 2 1
+    , MkCovalentBond 1 3 1
+    , MkCovalentBond 1 4 1
+    , MkCovalentBond 1 5 1 ] Refl
+
 -- ========================================================
 -- CANONICAL MOLECULAR FORMATIONS & INVARIANTS
 -- ========================================================
@@ -196,10 +254,7 @@ isSaturatedMolecule elems bonds =
 ||| Canonical Water Molecule (H2O: 1 Oxygen + 2 Hydrogens).
 public export
 waterMolecule : Molecule 3
-waterMolecule =
-  let elems = [Oxygen, Hydrogen, Hydrogen]
-      bonds = [MkCovalentBond 1 2 1, MkCovalentBond 1 3 1]
-  in MkMolecule "H2O" elems (bondsToMaxel bonds)
+waterMolecule = saturatedToMolecule saturatedWater
 
 ||| Water Molecule Archimedes Quadrea Invariant:
 ||| Evaluates Archimedes' Function A(Q1, Q2, Q3) over the O-H (Q1=1), O-H (Q2=1), and H-H (Q3=3) quadrances.
@@ -212,13 +267,7 @@ waterArchimedesQuadrea =
 ||| Canonical Methane Molecule (CH4: 1 Carbon + 4 Hydrogens).
 public export
 methaneMolecule : Molecule 5
-methaneMolecule =
-  let elems = [Carbon, Hydrogen, Hydrogen, Hydrogen, Hydrogen]
-      bonds = [ MkCovalentBond 1 2 1
-              , MkCovalentBond 1 3 1
-              , MkCovalentBond 1 4 1
-              , MkCovalentBond 1 5 1 ]
-  in MkMolecule "CH4" elems (bondsToMaxel bonds)
+methaneMolecule = saturatedToMolecule saturatedMethane
 
 ||| 3D Coordinate Vector for Tetrahedral Symmetry in Z3^3.
 public export

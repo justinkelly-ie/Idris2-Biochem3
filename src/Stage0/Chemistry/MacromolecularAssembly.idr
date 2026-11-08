@@ -23,15 +23,21 @@ data MacromoleculeSpec =
     LipidBilayerMembrane
   | RNADoubleHelix
   | CatalyticEnzymeComplex
-  | Iron56HeavyNucleus
+  | HemeCofactorComplex
   | ATPMetabolicCarrier
+
+||| Backward-compatible alias for iron-coordinated cofactor complex:
+public export
+%inline
+Iron56HeavyNucleus : MacromoleculeSpec
+Iron56HeavyNucleus = HemeCofactorComplex
 
 public export
 Eq MacromoleculeSpec where
   LipidBilayerMembrane   == LipidBilayerMembrane   = True
   RNADoubleHelix         == RNADoubleHelix         = True
   CatalyticEnzymeComplex == CatalyticEnzymeComplex = True
-  Iron56HeavyNucleus     == Iron56HeavyNucleus     = True
+  HemeCofactorComplex    == HemeCofactorComplex    = True
   ATPMetabolicCarrier    == ATPMetabolicCarrier    = True
   _                      == _                      = False
 
@@ -40,7 +46,7 @@ specRank : MacromoleculeSpec -> Nat
 specRank LipidBilayerMembrane   = 1
 specRank RNADoubleHelix         = 2
 specRank CatalyticEnzymeComplex = 3
-specRank Iron56HeavyNucleus     = 4
+specRank HemeCofactorComplex    = 4
 specRank ATPMetabolicCarrier    = 5
 
 public export
@@ -48,7 +54,7 @@ Show MacromoleculeSpec where
   show LipidBilayerMembrane   = "Lipid Bilayer Membrane"
   show RNADoubleHelix         = "RNA Double Helix"
   show CatalyticEnzymeComplex = "Catalytic Enzyme Complex"
-  show Iron56HeavyNucleus     = "56Fe Heavy Nucleus (1512 Tokens)"
+  show HemeCofactorComplex    = "Heme Cofactor Complex (Fe-coordinated)"
   show ATPMetabolicCarrier    = "ATP Metabolic Carrier (25Q)"
 
 ||| Computes exact fundamental mass token count for an Iron-56 nucleus observed from upstream NuclearMatter:
@@ -111,7 +117,7 @@ macromoleculeNucleonCount : MacromoleculeSpec -> Nat
 macromoleculeNucleonCount LipidBilayerMembrane   = 34
 macromoleculeNucleonCount RNADoubleHelix         = 36
 macromoleculeNucleonCount CatalyticEnzymeComplex = 44
-macromoleculeNucleonCount Iron56HeavyNucleus     = stellarNucleonCount ElemFe
+macromoleculeNucleonCount HemeCofactorComplex     = stellarNucleonCount ElemFe
 macromoleculeNucleonCount ATPMetabolicCarrier    = 0
 
 ||| Maps a MacromoleculeSpec token into its constituent volatile MoleculeToken multiset:
