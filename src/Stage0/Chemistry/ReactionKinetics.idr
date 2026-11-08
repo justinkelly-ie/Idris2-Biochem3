@@ -99,57 +99,78 @@ Show MolecularSpecies where
   show N2  = "N2"
   show NH3 = "NH3"
 
-||| Hydrogen atom count weight table per molecule.
+------------------------------------------------------------------------
+-- 2b. CONSTITUENT ELEMENTAL ATOM MULTISETS & OBSERVABLE DERIVATIONS (Rule 03 §8)
+------------------------------------------------------------------------
+
+||| Elemental species:
+public export
+data ElementSpecies = ElemH | ElemO | ElemC | ElemN
+
+public export
+Eq ElementSpecies where
+  ElemH == ElemH = True
+  ElemO == ElemO = True
+  ElemC == ElemC = True
+  ElemN == ElemN = True
+  _     == _     = False
+
+public export
+Show ElementSpecies where
+  show ElemH = "H"
+  show ElemO = "O"
+  show ElemC = "C"
+  show ElemN = "N"
+
+||| Maps a molecular token to its constituent elemental atoms multiset (Rule 03 §8):
+public export
+moleculeToAtoms : Token MolecularSpecies -> Multiset BoxInt ElementSpecies
+moleculeToAtoms (MkToken H2)  = AddM ElemH (MkBoxInt 2) ZeroM
+moleculeToAtoms (MkToken O2)  = AddM ElemO (MkBoxInt 2) ZeroM
+moleculeToAtoms (MkToken H2O) = AddM ElemH (MkBoxInt 2) (AddM ElemO (MkBoxInt 1) ZeroM)
+moleculeToAtoms (MkToken CO2) = AddM ElemC (MkBoxInt 1) (AddM ElemO (MkBoxInt 2) ZeroM)
+moleculeToAtoms (MkToken CH4) = AddM ElemC (MkBoxInt 1) (AddM ElemH (MkBoxInt 4) ZeroM)
+moleculeToAtoms (MkToken N2)  = AddM ElemN (MkBoxInt 2) ZeroM
+moleculeToAtoms (MkToken NH3) = AddM ElemN (MkBoxInt 1) (AddM ElemH (MkBoxInt 3) ZeroM)
+
+||| Free monoid adjunction canonical homomorphism lifting molecular multisets into elemental atom multisets:
+public export
+liftMoleculeToAtoms : Multiset BoxInt MolecularSpecies -> Multiset BoxInt ElementSpecies
+liftMoleculeToAtoms = liftToken moleculeToAtoms
+
+||| Observes the exact count of an elemental atom in a molecule by reduction over constituent multiset tokens:
+public export
+atomCountInMolecule : ElementSpecies -> MolecularSpecies -> BoxInt
+atomCountInMolecule elem mol =
+  lookupCountBox elem (moleculeToAtoms (MkToken mol))
+
+||| Generates atom count weight table for an elemental species directly from the
+||| constituent atom multiset (Rule 03 §8), eliminating hardcoded association tables:
+public export
+atomWeightTableFor : ElementSpecies -> List (MolecularSpecies, BoxInt)
+atomWeightTableFor elem =
+  let species = [H2, O2, H2O, CO2, CH4, N2, NH3]
+  in map (\sp => (sp, atomCountInMolecule elem sp)) species
+
+||| Hydrogen atom count weight table observed from constituent atom multiset:
 public export
 hAtomWeightTable : List (MolecularSpecies, BoxInt)
-hAtomWeightTable =
-  [ (H2, intToBoxInt 2)
-  , (O2, intToBoxInt 0)
-  , (H2O, intToBoxInt 2)
-  , (CO2, intToBoxInt 0)
-  , (CH4, intToBoxInt 4)
-  , (N2, intToBoxInt 0)
-  , (NH3, intToBoxInt 3)
-  ]
+hAtomWeightTable = atomWeightTableFor ElemH
 
-||| Oxygen atom count weight table per molecule.
+||| Oxygen atom count weight table observed from constituent atom multiset:
 public export
 oAtomWeightTable : List (MolecularSpecies, BoxInt)
-oAtomWeightTable =
-  [ (H2, intToBoxInt 0)
-  , (O2, intToBoxInt 2)
-  , (H2O, intToBoxInt 1)
-  , (CO2, intToBoxInt 2)
-  , (CH4, intToBoxInt 0)
-  , (N2, intToBoxInt 0)
-  , (NH3, intToBoxInt 0)
-  ]
+oAtomWeightTable = atomWeightTableFor ElemO
 
-||| Carbon atom count weight table per molecule.
+||| Carbon atom count weight table observed from constituent atom multiset:
 public export
 cAtomWeightTable : List (MolecularSpecies, BoxInt)
-cAtomWeightTable =
-  [ (H2, intToBoxInt 0)
-  , (O2, intToBoxInt 0)
-  , (H2O, intToBoxInt 0)
-  , (CO2, intToBoxInt 1)
-  , (CH4, intToBoxInt 1)
-  , (N2, intToBoxInt 0)
-  , (NH3, intToBoxInt 0)
-  ]
+cAtomWeightTable = atomWeightTableFor ElemC
 
-||| Nitrogen atom count weight table per molecule.
+||| Nitrogen atom count weight table observed from constituent atom multiset:
 public export
 nAtomWeightTable : List (MolecularSpecies, BoxInt)
-nAtomWeightTable =
-  [ (H2, intToBoxInt 0)
-  , (O2, intToBoxInt 0)
-  , (H2O, intToBoxInt 0)
-  , (CO2, intToBoxInt 0)
-  , (CH4, intToBoxInt 0)
-  , (N2, intToBoxInt 2)
-  , (NH3, intToBoxInt 1)
-  ]
+nAtomWeightTable = atomWeightTableFor ElemN
 
 ------------------------------------------------------------------------
 -- 3. CANONICAL CHEMICAL REACTION CHANNELS
@@ -217,30 +238,19 @@ fireHaberBoschMultiToken =
 
 public export
 hAtomCount : MolecularSpecies -> Nat
-hAtomCount H2  = 2
-hAtomCount H2O = 2
-hAtomCount CH4 = 4
-hAtomCount NH3 = 3
-hAtomCount _   = 0
+hAtomCount m = boxToNat (absBox (atomCountInMolecule ElemH m))
 
 public export
 oAtomCount : MolecularSpecies -> Nat
-oAtomCount O2  = 2
-oAtomCount H2O = 1
-oAtomCount CO2 = 2
-oAtomCount _   = 0
+oAtomCount m = boxToNat (absBox (atomCountInMolecule ElemO m))
 
 public export
 cAtomCount : MolecularSpecies -> Nat
-cAtomCount CO2 = 1
-cAtomCount CH4 = 1
-cAtomCount _   = 0
+cAtomCount m = boxToNat (absBox (atomCountInMolecule ElemC m))
 
 public export
 nAtomCount : MolecularSpecies -> Nat
-nAtomCount N2  = 2
-nAtomCount NH3 = 1
-nAtomCount _   = 0
+nAtomCount m = boxToNat (absBox (atomCountInMolecule ElemN m))
 
 ||| Total Hydrogen atom count tally across a molecular multiset:
 public export
@@ -269,34 +279,6 @@ totalNAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
 totalNAtoms ZeroM = MkBoxInt 0
 totalNAtoms (AddM m (MkBoxInt w) rest) =
   addBox (MkBoxInt (cast (nAtomCount m) * w)) (totalNAtoms rest)
-
-||| Elemental species:
-public export
-data ElementSpecies = ElemH | ElemO | ElemC | ElemN
-
-public export
-Eq ElementSpecies where
-  ElemH == ElemH = True
-  ElemO == ElemO = True
-  ElemC == ElemC = True
-  ElemN == ElemN = True
-  _     == _     = False
-
-||| Maps a molecular token to its constituent elemental atoms multiset:
-public export
-moleculeToAtoms : Token MolecularSpecies -> Multiset BoxInt ElementSpecies
-moleculeToAtoms (MkToken H2)  = AddM ElemH (MkBoxInt 2) ZeroM
-moleculeToAtoms (MkToken O2)  = AddM ElemO (MkBoxInt 2) ZeroM
-moleculeToAtoms (MkToken H2O) = AddM ElemH (MkBoxInt 2) (AddM ElemO (MkBoxInt 1) ZeroM)
-moleculeToAtoms (MkToken CO2) = AddM ElemC (MkBoxInt 1) (AddM ElemO (MkBoxInt 2) ZeroM)
-moleculeToAtoms (MkToken CH4) = AddM ElemC (MkBoxInt 1) (AddM ElemH (MkBoxInt 4) ZeroM)
-moleculeToAtoms (MkToken N2)  = AddM ElemN (MkBoxInt 2) ZeroM
-moleculeToAtoms (MkToken NH3) = AddM ElemN (MkBoxInt 1) (AddM ElemH (MkBoxInt 3) ZeroM)
-
-||| Free monoid adjunction canonical homomorphism lifting molecular multisets into elemental atom multisets:
-public export
-liftMoleculeToAtoms : Multiset BoxInt MolecularSpecies -> Multiset BoxInt ElementSpecies
-liftMoleculeToAtoms = liftToken moleculeToAtoms
 
 ------------------------------------------------------------------------
 -- 4. CONSERVATION LAW AUDITS
