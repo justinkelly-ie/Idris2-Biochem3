@@ -1,8 +1,10 @@
 module Stage1.Chemistry.MacromolecularChirality
 
 import Stage0.BoxInt
+import Stage0.OnSeq.FusedStream
 import Stage1.LinAlgebra.MetricTensor
 import Stage1.Chemistry.MolecularBonding
+import Language.Reflection
 import Data.Vect
 
 %default total
@@ -235,3 +237,96 @@ auditHomochiralPeptideChainProof =
   in isHomochiral dipeptide &&
      isSubstrateAlignedDipeptide dipeptide &&
      polyalanineStoichiometry 2 == (6, 12, 2, 3)
+
+------------------------------------------------------------------------
+-- 6. DEFORESTED STREAMING CONDENSATION POLYMERIZATION TRANSDUCER
+------------------------------------------------------------------------
+
+||| An intermediate step in prebiotic condensation polymerization.
+public export
+record CondensationStep where
+  constructor MkCondensationStep
+  chainLength    : Nat
+  carbonTotal    : Nat
+  hydrogenTotal  : Nat
+  nitrogenTotal  : Nat
+  oxygenTotal    : Nat
+  peptideBonds   : Nat
+  eliminatedH2O  : Nat
+
+public export
+Eq CondensationStep where
+  (MkCondensationStep l1 c1 h1 ni1 o1 pb1 eh1) == (MkCondensationStep l2 c2 h2 ni2 o2 pb2 eh2) =
+    l1 == l2 && c1 == c2 && h1 == h2 && ni1 == ni2 && o1 == o2 && pb1 == pb2 && eh1 == eh2
+
+public export
+Show CondensationStep where
+  show (MkCondensationStep l c h n o pb eh) =
+    "Step(Len=" ++ show l ++ ", C=" ++ show c ++ ", H=" ++ show h ++
+    ", N=" ++ show n ++ ", O=" ++ show o ++ ", Bonds=" ++ show pb ++
+    ", H2O=" ++ show eh ++ ")"
+
+||| Accumulates an incoming amino acid monomer into the condensation polymer chain,
+||| eliminating H2O for each peptide bond formed.
+public export
+accumulateCondensationStep : Maybe CondensationStep -> AminoAcidMonomer -> CondensationStep
+accumulateCondensationStep Nothing m =
+  MkCondensationStep 1 (carbonCount m) (hydrogenCount m) (nitrogenCount m) (oxygenCount m) 0 0
+accumulateCondensationStep (Just prev) m =
+  MkCondensationStep
+    (S prev.chainLength)
+    (prev.carbonTotal + carbonCount m)
+    ((prev.hydrogenTotal + hydrogenCount m) `minus` 2)
+    (prev.nitrogenTotal + nitrogenCount m)
+    ((prev.oxygenTotal + oxygenCount m) `minus` 1)
+    (S prev.peptideBonds)
+    (S prev.eliminatedH2O)
+
+||| Deforested streaming condensation polymerization transducer (Rule 04 §6, §8).
+||| Streams amino acid monomers into polymerized peptide chains in O(1) auxiliary registers,
+||| eliminating stoichiometric H2O tokens without intermediate heap allocations.
+public export
+streamCondensationPolymerization : FusedStream AminoAcidMonomer -> FusedStream CondensationStep
+streamCondensationPolymerization (MkStream {s} next seed) =
+  MkStream {s = (s, Maybe CondensationStep)}
+    (\(st, mPrev) => case next st of
+      Done => Done
+      Skip st' => Skip (st', mPrev)
+      Yield m st' =>
+        let step' = accumulateCondensationStep mPrev m
+        in Yield step' (st', Just step'))
+    (seed, Nothing)
+
+||| Audit: Prebiotic Deforested Streaming Condensation Polymerization Verification.
+||| Audits at compile-time that a 10-mer polyalanine chain satisfies exact stoichiometry:
+||| C=30, H=52, N=10, O=11 with 9 peptide bonds and 9 eliminated H2O tokens.
+public export
+auditStreamingPolymerizationProofExport : Bool
+auditStreamingPolymerizationProofExport =
+  let s1 = accumulateCondensationStep Nothing lAlanine
+      s2 = accumulateCondensationStep (Just s1) lAlanine
+      s3 = accumulateCondensationStep (Just s2) lAlanine
+      s4 = accumulateCondensationStep (Just s3) lAlanine
+      s5 = accumulateCondensationStep (Just s4) lAlanine
+      s6 = accumulateCondensationStep (Just s5) lAlanine
+      s7 = accumulateCondensationStep (Just s6) lAlanine
+      s8 = accumulateCondensationStep (Just s7) lAlanine
+      s9 = accumulateCondensationStep (Just s8) lAlanine
+      s10 = accumulateCondensationStep (Just s9) lAlanine
+      isL10  = natEq s10.chainLength 10
+      isC30  = natEq s10.carbonTotal 30
+      isH52  = natEq s10.hydrogenTotal 52
+      isN10  = natEq s10.nitrogenTotal 10
+      isO11  = natEq s10.oxygenTotal 11
+      isPB9  = natEq s10.peptideBonds 9
+      isH2O9 = natEq s10.eliminatedH2O 9
+  in isL10 && isC30 && isH52 && isN10 && isO11 && isPB9 && isH2O9
+
+public export
+0 prfAuditStreamingPolymerization : Stage1.Chemistry.MacromolecularChirality.auditStreamingPolymerizationProofExport = True
+prfAuditStreamingPolymerization = Refl
+
+public export
+%macro
+auditStreamingPolymerization : Elab (Stage1.Chemistry.MacromolecularChirality.auditStreamingPolymerizationProofExport = True)
+auditStreamingPolymerization = pure Refl
