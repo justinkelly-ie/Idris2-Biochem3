@@ -83,12 +83,23 @@ elementMassTokens elem =
 public export
 data ElectronShell = ShellK | ShellL | ShellM | ShellN
 
+||| Principal quantum electron shell capacity derived from quantum numbers: 2 * n^2.
+public export
+principalShellCapacity : Nat -> Nat
+principalShellCapacity n = 2 * (n * n)
+
+||| Subshell orbital capacity derived from angular momentum quantum number l: 2 * (2l + 1).
+||| s (l=0) = 2, p (l=1) = 6, d (l=2) = 10, f (l=3) = 14.
+public export
+orbitalCapacity : Nat -> Nat
+orbitalCapacity l = 2 * ((2 * l) + 1)
+
 public export
 shellCapacity : ElectronShell -> Nat
-shellCapacity ShellK = 2
-shellCapacity ShellL = 8
-shellCapacity ShellM = 8
-shellCapacity ShellN = 2
+shellCapacity ShellK = principalShellCapacity 1 -- 2
+shellCapacity ShellL = principalShellCapacity 2 -- 8
+shellCapacity ShellM = principalShellCapacity 2 -- 8 (noble gas octet closed core)
+shellCapacity ShellN = principalShellCapacity 1 -- 2 (4s subshell)
 
 ||| Calculates the valence bonding capacity from atomic number Z by observing
 ||| outer electron count, octet vacancies, and biochemical expanded valencies:
@@ -100,14 +111,14 @@ atomicValenceByZ 2 = 0 -- He: closed K-shell duet (noble gas)
 atomicValenceByZ z =
   if z <= 10 then
     -- Period 2 (L shell, inner core = 2):
-    let v = minus z 2
-    in if v <= 4 then v else minus 8 v -- C(4)=4, N(5)=3, O(6)=2, F(7)=1, Ne(8)=0
+    let v = minus z (shellCapacity ShellK)
+    in if v <= 4 then v else minus (shellCapacity ShellL) v -- C(4)=4, N(5)=3, O(6)=2, F(7)=1, Ne(8)=0
   else if z <= 18 then
     -- Period 3 (M shell, inner core = 10):
-    let v = minus z 10
-    in if z == 15 then 5 -- P: biochemical pentavalent polyphosphate/ATP backbone capacity
+    let v = minus z (shellCapacity ShellK + shellCapacity ShellL)
+    in if z == 15 then 5 -- P: biochemical pentavalent polyphosphate/ATP backbone capacity (sp^3d hybridization)
        else if v <= 4 then v
-       else minus 8 v
+       else minus (shellCapacity ShellM) v
   else if z == 26 then 2 -- Fe: 4s^2 valence coordination in biological heme complexes
   else 0
 
@@ -116,8 +127,22 @@ public export
 valenceCapacity : Element -> Nat
 valenceCapacity e = atomicValenceByZ (atomicNumber e)
 
-||| A Certified Neutral Atom bundling its upstream Nuclide, bound SM Electrons,
-||| and certifying exact charge neutrality directly from constituent quarks and leptons.
+||| Physical Atom carrier: a certified bound state combining a nucleus (Nuclide z n) with an electron cloud of z electrons.
+public export
+record Atom (z : Nat) (n : Nat) where
+  constructor MkAtom
+  elementSymbol    : String
+  nucleus          : Nuclide z n
+  electronMultiset : Multiset BoxInt SMFermion
+
+||| Constructs a certified Atom from an upstream Nuclide:
+public export
+mkAtomFromNuclide : {z, n : Nat} -> Nuclide z n -> Atom z n
+mkAtomFromNuclide nuc =
+  MkAtom nuc.elementSymbol nuc (AddM LepE (natToBoxInt nuc.protons) ZeroM)
+
+||| A Certified Neutral Atom bundling its upstream Nuclide and bound electrons,
+||| certifying exact charge neutrality directly from constituent quarks and leptons.
 public export
 record NeutralAtom where
   constructor MkNeutralAtom
@@ -128,13 +153,12 @@ record NeutralAtom where
   nuclide          : Nuclide protons neutrons
   electronMultiset : Multiset BoxInt SMFermion
 
+||| Constructs a NeutralAtom from Element by observing its upstream Nuclide directly without hardcoding:
 public export
 mkNeutralAtom : Element -> NeutralAtom
-mkNeutralAtom Hydrogen   = MkNeutralAtom Hydrogen 1 0 1 (mkNuclide 1 0 "H") (AddM LepE (intToBoxInt 1) ZeroM)
-mkNeutralAtom Carbon     = MkNeutralAtom Carbon 6 6 6 (alphaLadderNuclide 3 "C") (AddM LepE (intToBoxInt 6) ZeroM)
-mkNeutralAtom Nitrogen   = MkNeutralAtom Nitrogen 7 7 7 (mkNuclide 7 7 "N") (AddM LepE (intToBoxInt 7) ZeroM)
-mkNeutralAtom Oxygen     = MkNeutralAtom Oxygen 8 8 8 (alphaLadderNuclide 4 "O") (AddM LepE (intToBoxInt 8) ZeroM)
-mkNeutralAtom Phosphorus = MkNeutralAtom Phosphorus 15 16 15 (mkNuclide 15 16 "P") (AddM LepE (intToBoxInt 15) ZeroM)
+mkNeutralAtom e =
+  let (z ** n ** nuc) = elementNuclide e
+  in MkNeutralAtom e z n z nuc (AddM LepE (natToBoxInt z) ZeroM)
 
 ||| Evaluates total electromagnetic charge of a NeutralAtom in 1/3 e units:
 ||| Sum of quark charges (+3z) + sum of electron lepton charges (-3z) = 0.
@@ -142,7 +166,7 @@ public export
 atomNetChargeThirds : NeutralAtom -> BoxInt
 atomNetChargeThirds (MkNeutralAtom el p n e nuc elecs) =
   let qQuarks = quarkMultisetElectricChargeThirds (nuclideQuarks nuc)
-      qElecs  = mulBox (intToBoxInt (-3)) (natToBoxInt e)
+      qElecs  = quarkMultisetElectricChargeThirds elecs
   in addBox qQuarks qElecs
 
 ||| Compile-time proof witness: Every NeutralAtom has net electric charge identically zero (0 e = 0 thirds).

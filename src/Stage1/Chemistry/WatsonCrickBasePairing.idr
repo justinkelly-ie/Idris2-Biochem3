@@ -42,20 +42,56 @@ complementaryBase Guanine  = Cytosine
 complementaryBase Cytosine = Guanine
 complementaryBase Uracil   = Adenine
 
-||| Evaluates the exact discrete Hydrogen Bond count between two nucleobases:
+||| A physical Hydrogen Bond functional site:
+||| HBD_Donor carries active hydrogen (amino -NH2, imino -NH-);
+||| HBD_Acceptor carries electronegative lone pair (carbonyl =O, ring nitrogen -N=).
+public export
+data HBSite = HBD_Donor | HBD_Acceptor
+
+public export
+Eq HBSite where
+  HBD_Donor    == HBD_Donor    = True
+  HBD_Acceptor == HBD_Acceptor = True
+  _            == _            = False
+
+||| Two sites form a hydrogen bond iff one is a Donor and the other is an Acceptor.
+public export
+sitesFormHBond : HBSite -> HBSite -> Bool
+sitesFormHBond HBD_Donor    HBD_Acceptor = True
+sitesFormHBond HBD_Acceptor HBD_Donor    = True
+sitesFormHBond _            _            = False
+
+||| Watson-Crick functional face sites for each nucleobase:
+||| - Adenine (purine): N6 amino donor, N1 ring acceptor.
+||| - Thymine (pyrimidine): O4 carbonyl acceptor, N3 imino donor.
+||| - Uracil (pyrimidine): O4 carbonyl acceptor, N3 imino donor.
+||| - Guanine (purine): O6 carbonyl acceptor, N1 imino donor, N2 amino donor.
+||| - Cytosine (pyrimidine): N4 amino donor, N3 ring acceptor, O2 carbonyl acceptor.
+public export
+nucleobaseSites : Nucleobase -> List HBSite
+nucleobaseSites Adenine  = [HBD_Donor, HBD_Acceptor]
+nucleobaseSites Thymine  = [HBD_Acceptor, HBD_Donor]
+nucleobaseSites Uracil   = [HBD_Acceptor, HBD_Donor]
+nucleobaseSites Guanine  = [HBD_Acceptor, HBD_Donor, HBD_Donor]
+nucleobaseSites Cytosine = [HBD_Donor, HBD_Acceptor, HBD_Acceptor]
+
+||| Counts hydrogen bonds by bipartite site pairing across the Watson-Crick face.
+||| A site clash (donor-donor or acceptor-acceptor) aborts pairing alignment.
+public export
+countHBonds : List HBSite -> List HBSite -> Nat
+countHBonds (s1 :: r1) (s2 :: r2) =
+  if sitesFormHBond s1 s2 then S (countHBonds r1 r2) else 0
+countHBonds _ _ = 0
+
+||| Evaluates the exact discrete Hydrogen Bond count between two nucleobases
+||| derived directly from bipartite matching of their physical donor and acceptor sites:
 ||| - Adenine = Thymine: exactly 2 Hydrogen Bonds
 ||| - Adenine = Uracil:  exactly 2 Hydrogen Bonds
 ||| - Guanine ≡ Cytosine: exactly 3 Hydrogen Bonds (matching the triadic 3-color ratio)
 ||| - Mismatched pairs: 0 Hydrogen Bonds
 public export
 basePairHBondCount : Nucleobase -> Nucleobase -> Nat
-basePairHBondCount Adenine  Thymine  = 2
-basePairHBondCount Thymine  Adenine  = 2
-basePairHBondCount Adenine  Uracil   = 2
-basePairHBondCount Uracil   Adenine  = 2
-basePairHBondCount Guanine  Cytosine = 3
-basePairHBondCount Cytosine Guanine  = 3
-basePairHBondCount _        _        = 0
+basePairHBondCount b1 b2 = countHBonds (nucleobaseSites b1) (nucleobaseSites b2)
 
 ------------------------------------------------------------------------
 -- 2. HIGH-ENERGY POLYPHOSPHATE (ATP) THERMODYNAMIC COUPLING
