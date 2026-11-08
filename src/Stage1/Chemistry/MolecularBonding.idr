@@ -271,11 +271,29 @@ public export
 waterMolecule : Molecule 3
 waterMolecule = saturatedToMolecule saturatedWater
 
+||| Monomorphic Peano recursion summing element nucleon mass numbers across a Vect without typeclass dictionary dispatch.
+public export
+elementsTotalMass : Vect k Element -> Nat
+elementsTotalMass [] = 0
+elementsTotalMass (x :: xs) = elementMassNumber x + elementsTotalMass xs
+
+||| Total nucleon mass number (AMU) of a SaturatedMolecule: sum of constituent elements' mass numbers.
+public export
+saturatedMassNumber : SaturatedMolecule n -> Nat
+saturatedMassNumber (MkSaturatedMolecule _ elems _ _) =
+  elementsTotalMass elems
+
+||| Total fundamental tokens of a SaturatedMolecule: sum of constituent elements' mass tokens.
+public export
+saturatedMassTokens : SaturatedMolecule n -> BoxInt
+saturatedMassTokens sm =
+  intToBoxInt (cast (saturatedMassNumber sm * ellipticLatticeCapacity))
+
 ||| Total nucleon mass number (AMU) of a Molecule: sum of constituent elements' mass numbers.
 public export
 moleculeMassNumber : Molecule n -> Nat
 moleculeMassNumber (MkMolecule _ elems _) =
-  foldl (+) 0 (map elementMassNumber elems)
+  elementsTotalMass elems
 
 ||| Total fundamental tokens of a Molecule: sum of constituent elements' mass tokens.
 public export
