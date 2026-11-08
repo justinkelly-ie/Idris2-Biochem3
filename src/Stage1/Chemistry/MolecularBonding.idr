@@ -287,6 +287,60 @@ saturatedMethane =
     , MkCovalentBond 1 4 1
     , MkCovalentBond 1 5 1 ] Refl
 
+public export
+saturatedAmmonia : SaturatedMolecule 4
+saturatedAmmonia =
+  MkSaturatedMolecule "NH3" [Nitrogen, Hydrogen, Hydrogen, Hydrogen]
+    [ MkCovalentBond 1 2 1
+    , MkCovalentBond 1 3 1
+    , MkCovalentBond 1 4 1 ] Refl
+
+public export
+saturatedCarbonDioxide : SaturatedMolecule 3
+saturatedCarbonDioxide =
+  MkSaturatedMolecule "CO2" [Carbon, Oxygen, Oxygen]
+    [ MkCovalentBond 1 2 2
+    , MkCovalentBond 1 3 2 ] Refl
+
+||| Evaluates total electromagnetic charge of a sequence of Elements:
+public export
+elementsNetChargeThirds : Vect k Element -> BoxInt
+elementsNetChargeThirds [] = intToBoxInt 0
+elementsNetChargeThirds (e :: es) = addBox (atomNetChargeThirds (mkNeutralAtom e)) (elementsNetChargeThirds es)
+
+||| Certified Neutral Molecule Carrier bundling a SaturatedMolecule with QTT multiplicity 0 proof
+||| that the composite net electromagnetic charge is identically zero (0 thirds = 0 e):
+public export
+record CertifiedNeutralMolecule (numAtoms : Nat) where
+  constructor MkCertifiedNeutralMolecule
+  saturatedMol       : SaturatedMolecule numAtoms
+  0 prfNetChargeZero : elementsNetChargeThirds saturatedMol.elements = intToBoxInt 0
+
+public export
+certifiedWaterMolecule : CertifiedNeutralMolecule 3
+certifiedWaterMolecule = MkCertifiedNeutralMolecule saturatedWater Refl
+
+public export
+certifiedMethaneMolecule : CertifiedNeutralMolecule 5
+certifiedMethaneMolecule = MkCertifiedNeutralMolecule saturatedMethane Refl
+
+public export
+certifiedAmmoniaMolecule : CertifiedNeutralMolecule 4
+certifiedAmmoniaMolecule = MkCertifiedNeutralMolecule saturatedAmmonia Refl
+
+public export
+certifiedCarbonDioxideMolecule : CertifiedNeutralMolecule 3
+certifiedCarbonDioxideMolecule = MkCertifiedNeutralMolecule saturatedCarbonDioxide Refl
+
+||| Audit witness verifying that all canonical certified neutral molecules have net electric charge 0:
+public export
+auditCertifiedNeutralMoleculesProof : Bool
+auditCertifiedNeutralMoleculesProof =
+  boxEq (elementsNetChargeThirds saturatedWater.elements) (intToBoxInt 0) &&
+  boxEq (elementsNetChargeThirds saturatedMethane.elements) (intToBoxInt 0) &&
+  boxEq (elementsNetChargeThirds saturatedAmmonia.elements) (intToBoxInt 0) &&
+  boxEq (elementsNetChargeThirds saturatedCarbonDioxide.elements) (intToBoxInt 0)
+
 -- ========================================================
 -- CANONICAL MOLECULAR FORMATIONS & INVARIANTS
 -- ========================================================
