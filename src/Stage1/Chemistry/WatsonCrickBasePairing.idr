@@ -28,6 +28,17 @@ Eq Nucleobase where
   _        == _        = False
 
 public export
+Ord Nucleobase where
+  compare x y = compare (tag x) (tag y)
+    where
+      tag : Nucleobase -> Nat
+      tag Adenine  = 0
+      tag Thymine  = 1
+      tag Guanine  = 2
+      tag Cytosine = 3
+      tag Uracil   = 4
+
+public export
 Show Nucleobase where
   show Adenine  = "Adenine (A)"
   show Thymine  = "Thymine (T)"
@@ -367,6 +378,13 @@ Eq BasePairClass where
   AT_Pair == AT_Pair = True
   GC_Pair == GC_Pair = True
   _ == _ = False
+
+public export
+Ord BasePairClass where
+  compare AT_Pair AT_Pair = EQ
+  compare AT_Pair GC_Pair = LT
+  compare GC_Pair AT_Pair = GT
+  compare GC_Pair GC_Pair = EQ
 
 ||| Base Pairing Transform Multiset (G ⊗ Z ⊗ J):
 ||| G: EllipticSector (Bound State Confinement)

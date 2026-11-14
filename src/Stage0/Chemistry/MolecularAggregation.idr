@@ -32,6 +32,15 @@ Eq AtomicElement where
   (MkAtomicElement a1 m1 e1) == (MkAtomicElement a2 m2 e2) =
     (a1 == a2) && (m1 == m2) && (e1 == e2)
 
+public export
+Ord AtomicElement where
+  compare (MkAtomicElement a1 m1 e1) (MkAtomicElement a2 m2 e2) =
+    case compare a1 a2 of
+      EQ => case compare m1 m2 of
+        EQ => compare e1 e2
+        c  => c
+      c => c
+
 ||| Hydrogen Atom (1 proton, 27 mass tokens, 1 electron).
 public export
 hydrogenAtom : AtomicElement
