@@ -119,8 +119,8 @@ molecularAggregationTransform = mkTransformBox EllipticSector unitUnixelFraction
 public export
 aggregateWaterMolecule : Molecule
 aggregateWaterMolecule =
-  let atomsInput = unionBox (unixelBox hydrogenAtom (intToBoxInt 2))
-                            (unixelBox oxygenAtom (intToBoxInt 1))
+  let atomsInput = unixelBox hydrogenAtom (intToBoxInt 2) <+>
+                   unixelBox oxygenAtom (intToBoxInt 1)
       pushedAtoms = applyPushforwardContraction molecularAggregationTransform atomsInput
       -- Law 50: Water H2O bond angle quadrea A(1, 1, 1) = 3
       qA = waterBondQuadrea (intToBoxInt 1) (intToBoxInt 1) (intToBoxInt 1)
