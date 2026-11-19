@@ -28,6 +28,18 @@ Eq SpeciesToken where
   _        == _        = False
 
 public export
+Ord SpeciesToken where
+  compare x y = compare (tag x) (tag y)
+    where
+      tag : SpeciesToken -> Nat
+      tag SpeciesA = 0
+      tag SpeciesB = 1
+      tag SpeciesC = 2
+
+public export
+DiscreteCoord SpeciesToken where
+
+public export
 Show SpeciesToken where
   show SpeciesA = "A"
   show SpeciesB = "B"
@@ -43,25 +55,25 @@ public export
 0 ReactionChannel : Type
 ReactionChannel = Stage0.TransitionNetwork.TransitionChannel SpeciesToken
 
-||| Discrete chemical state: multiset tally of species populations.
+||| Discrete chemical state: indexed carrier tally of species populations.
 public export
 0 ChemicalState : Type
-ChemicalState = TransitionState SpeciesToken
+ChemicalState = TransitionCarrier SpeciesToken
 
 ||| Deforested stream generator simulating chemical reaction trajectory over consecutive steps.
 public export
 streamReactionKinetics : ReactionChannel -> ChemicalState -> FusedStream ChemicalState
-streamReactionKinetics = streamTransitionTrajectory
+streamReactionKinetics = streamTransitionTrajectoryCarrier
 
 ||| Runs a fueled reaction kinetics trajectory using stream fold.
 public export
 runReactionTrajectory : Fuel -> ReactionChannel -> ChemicalState -> ChemicalState
-runReactionTrajectory = runTransitionTrajectory
+runReactionTrajectory = runTransitionTrajectoryCarrier
 
 ||| Runs a reaction kinetics trajectory over Nat fuel.
 public export
 runReactionTrajectoryNat : Nat -> ReactionChannel -> ChemicalState -> ChemicalState
-runReactionTrajectoryNat = runTransitionTrajectoryNat
+runReactionTrajectoryNat = runTransitionTrajectoryCarrierNat
 
 ------------------------------------------------------------------------
 -- 2. MOLECULAR SPECIES TOKENS & CHEMICAL SYNTHESIS NETWORKS
@@ -90,6 +102,22 @@ Eq MolecularSpecies where
   _   == _   = False
 
 public export
+Ord MolecularSpecies where
+  compare x y = compare (tag x) (tag y)
+    where
+      tag : MolecularSpecies -> Nat
+      tag H2  = 0
+      tag O2  = 1
+      tag H2O = 2
+      tag CO2 = 3
+      tag CH4 = 4
+      tag N2  = 5
+      tag NH3 = 6
+
+public export
+DiscreteCoord MolecularSpecies where
+
+public export
 Show MolecularSpecies where
   show H2  = "H2"
   show O2  = "O2"
@@ -116,6 +144,19 @@ Eq ElementSpecies where
   _     == _     = False
 
 public export
+Ord ElementSpecies where
+  compare x y = compare (tag x) (tag y)
+    where
+      tag : ElementSpecies -> Nat
+      tag ElemH = 0
+      tag ElemO = 1
+      tag ElemC = 2
+      tag ElemN = 3
+
+public export
+DiscreteCoord ElementSpecies where
+
+public export
 Show ElementSpecies where
   show ElemH = "H"
   show ElemO = "O"
@@ -124,25 +165,25 @@ Show ElementSpecies where
 
 ||| Maps a molecular token to its constituent elemental atoms multiset (Rule 03 §8):
 public export
-moleculeToAtoms : Token MolecularSpecies -> Multiset BoxInt ElementSpecies
-moleculeToAtoms (MkToken H2)  = AddM ElemH (MkBoxInt 2) ZeroM
-moleculeToAtoms (MkToken O2)  = AddM ElemO (MkBoxInt 2) ZeroM
-moleculeToAtoms (MkToken H2O) = AddM ElemH (MkBoxInt 2) (AddM ElemO (MkBoxInt 1) ZeroM)
-moleculeToAtoms (MkToken CO2) = AddM ElemC (MkBoxInt 1) (AddM ElemO (MkBoxInt 2) ZeroM)
-moleculeToAtoms (MkToken CH4) = AddM ElemC (MkBoxInt 1) (AddM ElemH (MkBoxInt 4) ZeroM)
-moleculeToAtoms (MkToken N2)  = AddM ElemN (MkBoxInt 2) ZeroM
-moleculeToAtoms (MkToken NH3) = AddM ElemN (MkBoxInt 1) (AddM ElemH (MkBoxInt 3) ZeroM)
+moleculeToAtoms : Token MolecularSpecies -> Carrier ElementSpecies
+moleculeToAtoms (MkToken H2)  = singletonCarrier ElemH (MkBoxInt 2)
+moleculeToAtoms (MkToken O2)  = singletonCarrier ElemO (MkBoxInt 2)
+moleculeToAtoms (MkToken H2O) = singletonCarrier ElemH (MkBoxInt 2) <+> singletonCarrier ElemO (MkBoxInt 1)
+moleculeToAtoms (MkToken CO2) = singletonCarrier ElemC (MkBoxInt 1) <+> singletonCarrier ElemO (MkBoxInt 2)
+moleculeToAtoms (MkToken CH4) = singletonCarrier ElemC (MkBoxInt 1) <+> singletonCarrier ElemH (MkBoxInt 4)
+moleculeToAtoms (MkToken N2)  = singletonCarrier ElemN (MkBoxInt 2)
+moleculeToAtoms (MkToken NH3) = singletonCarrier ElemN (MkBoxInt 1) <+> singletonCarrier ElemH (MkBoxInt 3)
 
-||| Free monoid adjunction canonical homomorphism lifting molecular multisets into elemental atom multisets:
+||| Free monoid extension lifting molecular carriers into elemental atom carriers:
 public export
-liftMoleculeToAtoms : Multiset BoxInt MolecularSpecies -> Multiset BoxInt ElementSpecies
-liftMoleculeToAtoms = liftToken moleculeToAtoms
+liftMoleculeToAtoms : Carrier MolecularSpecies -> Carrier ElementSpecies
+liftMoleculeToAtoms = liftCarrier moleculeToAtoms
 
 ||| Observes the exact count of an elemental atom in a molecule by reduction over constituent multiset tokens:
 public export
 atomCountInMolecule : ElementSpecies -> MolecularSpecies -> BoxInt
 atomCountInMolecule elem mol =
-  lookupCountBox elem (moleculeToAtoms (MkToken mol))
+  lookupCarrier elem (moleculeToAtoms (MkToken mol))
 
 ||| Generates atom count weight table for an elemental species directly from the
 ||| constituent atom multiset (Rule 03 §8), eliminating hardcoded association tables:
@@ -216,21 +257,21 @@ haberBoschChannel =
 
 ||| Water Synthesis multi-token firing: 2 H2 + O2 -> 2 H2O:
 public export
-fireWaterSynthesisMultiToken : TransitionState MolecularSpecies -> Maybe (TransitionState MolecularSpecies)
+fireWaterSynthesisMultiToken : TransitionCarrier MolecularSpecies -> Maybe (TransitionCarrier MolecularSpecies)
 fireWaterSynthesisMultiToken =
-  fireMultiTokenTransition [toToken H2, toToken H2, toToken O2] [toToken H2O, toToken H2O]
+  fireMultiTokenCarrier [toToken H2, toToken H2, toToken O2] [toToken H2O, toToken H2O]
 
 ||| Methane Combustion multi-token firing: CH4 + 2 O2 -> CO2 + 2 H2O:
 public export
-fireMethaneCombustionMultiToken : TransitionState MolecularSpecies -> Maybe (TransitionState MolecularSpecies)
+fireMethaneCombustionMultiToken : TransitionCarrier MolecularSpecies -> Maybe (TransitionCarrier MolecularSpecies)
 fireMethaneCombustionMultiToken =
-  fireMultiTokenTransition [toToken CH4, toToken O2, toToken O2] [toToken CO2, toToken H2O, toToken H2O]
+  fireMultiTokenCarrier [toToken CH4, toToken O2, toToken O2] [toToken CO2, toToken H2O, toToken H2O]
 
 ||| Haber-Bosch Ammonia Synthesis multi-token firing: N2 + 3 H2 -> 2 NH3:
 public export
-fireHaberBoschMultiToken : TransitionState MolecularSpecies -> Maybe (TransitionState MolecularSpecies)
+fireHaberBoschMultiToken : TransitionCarrier MolecularSpecies -> Maybe (TransitionCarrier MolecularSpecies)
 fireHaberBoschMultiToken =
-  fireMultiTokenTransition [toToken N2, toToken H2, toToken H2, toToken H2] [toToken NH3, toToken NH3]
+  fireMultiTokenCarrier [toToken N2, toToken H2, toToken H2, toToken H2] [toToken NH3, toToken NH3]
 
 ------------------------------------------------------------------------
 -- 3c. FREE ADJUNCTION ATOMIC SPECIES HOMOMORPHISMS (Rule 03 §7)
@@ -252,33 +293,29 @@ public export
 nAtomCount : MolecularSpecies -> Nat
 nAtomCount m = boxToNat (absBox (atomCountInMolecule ElemN m))
 
-||| Total Hydrogen atom count tally across a molecular multiset:
+||| Total Hydrogen atom count tally across a molecular carrier:
 public export
-totalHAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
-totalHAtoms ZeroM = MkBoxInt 0
-totalHAtoms (AddM m (MkBoxInt w) rest) =
-  addBox (MkBoxInt (cast (hAtomCount m) * w)) (totalHAtoms rest)
+totalHAtoms : Carrier MolecularSpecies -> BoxInt
+totalHAtoms =
+  foldBoxTreeL (\acc, (m, (MkBoxInt w)) => addBox (MkBoxInt (cast (hAtomCount m) * w)) acc) (MkBoxInt 0)
 
-||| Total Oxygen atom count tally across a molecular multiset:
+||| Total Oxygen atom count tally across a molecular carrier:
 public export
-totalOAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
-totalOAtoms ZeroM = MkBoxInt 0
-totalOAtoms (AddM m (MkBoxInt w) rest) =
-  addBox (MkBoxInt (cast (oAtomCount m) * w)) (totalOAtoms rest)
+totalOAtoms : Carrier MolecularSpecies -> BoxInt
+totalOAtoms =
+  foldBoxTreeL (\acc, (m, (MkBoxInt w)) => addBox (MkBoxInt (cast (oAtomCount m) * w)) acc) (MkBoxInt 0)
 
-||| Total Carbon atom count tally across a molecular multiset:
+||| Total Carbon atom count tally across a molecular carrier:
 public export
-totalCAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
-totalCAtoms ZeroM = MkBoxInt 0
-totalCAtoms (AddM m (MkBoxInt w) rest) =
-  addBox (MkBoxInt (cast (cAtomCount m) * w)) (totalCAtoms rest)
+totalCAtoms : Carrier MolecularSpecies -> BoxInt
+totalCAtoms =
+  foldBoxTreeL (\acc, (m, (MkBoxInt w)) => addBox (MkBoxInt (cast (cAtomCount m) * w)) acc) (MkBoxInt 0)
 
-||| Total Nitrogen atom count tally across a molecular multiset:
+||| Total Nitrogen atom count tally across a molecular carrier:
 public export
-totalNAtoms : Multiset BoxInt MolecularSpecies -> BoxInt
-totalNAtoms ZeroM = MkBoxInt 0
-totalNAtoms (AddM m (MkBoxInt w) rest) =
-  addBox (MkBoxInt (cast (nAtomCount m) * w)) (totalNAtoms rest)
+totalNAtoms : Carrier MolecularSpecies -> BoxInt
+totalNAtoms =
+  foldBoxTreeL (\acc, (m, (MkBoxInt w)) => addBox (MkBoxInt (cast (nAtomCount m) * w)) acc) (MkBoxInt 0)
 
 ------------------------------------------------------------------------
 -- 4. CONSERVATION LAW AUDITS
@@ -311,11 +348,11 @@ auditHaberBoschConservation =
 public export
 auditReactionKineticsProof : Bool
 auditReactionKineticsProof =
-  let initSt : ChemicalState = AddM SpeciesA (intToBoxInt 10) (AddM SpeciesB (intToBoxInt 0) ZeroM)
+  let initSt : ChemicalState = singletonCarrier SpeciesA (intToBoxInt 10) <+> singletonCarrier SpeciesB (intToBoxInt 0)
       rxn : ReactionChannel = MkChannel 1 [MkDelta SpeciesA (intToBoxInt (-1)), MkDelta SpeciesB (intToBoxInt 1)] (intToBoxInt 1)
       finalSt = runReactionTrajectoryNat 5 rxn initSt
-      countA = multiplicity SpeciesA finalSt
-      countB = multiplicity SpeciesB finalSt
+      countA = lookupCarrier SpeciesA finalSt
+      countB = lookupCarrier SpeciesB finalSt
       totalMass = countA + countB
   in countA == intToBoxInt 5 && countB == intToBoxInt 5 && totalMass == intToBoxInt 10
 
@@ -323,8 +360,8 @@ auditReactionKineticsProof =
 public export
 auditWaterSynthesisMultiTokenProof : Bool
 auditWaterSynthesisMultiTokenProof =
-  let initial = the (TransitionState MolecularSpecies)
-                  (AddM H2 (intToBoxInt 2) (AddM O2 (intToBoxInt 1) ZeroM))
+  let initial = the (TransitionCarrier MolecularSpecies)
+                  (singletonCarrier H2 (intToBoxInt 2) <+> singletonCarrier O2 (intToBoxInt 1))
   in case fireWaterSynthesisMultiToken initial of
        Just finalState =>
          boxEq (totalHAtoms initial) (totalHAtoms finalState) &&
@@ -337,8 +374,8 @@ auditWaterSynthesisMultiTokenProof =
 public export
 auditMethaneCombustionMultiTokenProof : Bool
 auditMethaneCombustionMultiTokenProof =
-  let initial = the (TransitionState MolecularSpecies)
-                  (AddM CH4 (intToBoxInt 1) (AddM O2 (intToBoxInt 2) ZeroM))
+  let initial = the (TransitionCarrier MolecularSpecies)
+                  (singletonCarrier CH4 (intToBoxInt 1) <+> singletonCarrier O2 (intToBoxInt 2))
   in case fireMethaneCombustionMultiToken initial of
        Just finalState =>
          boxEq (totalCAtoms initial) (totalCAtoms finalState) &&
@@ -353,8 +390,8 @@ auditMethaneCombustionMultiTokenProof =
 public export
 auditHaberBoschMultiTokenProof : Bool
 auditHaberBoschMultiTokenProof =
-  let initial = the (TransitionState MolecularSpecies)
-                  (AddM N2 (intToBoxInt 1) (AddM H2 (intToBoxInt 3) ZeroM))
+  let initial = the (TransitionCarrier MolecularSpecies)
+                  (singletonCarrier N2 (intToBoxInt 1) <+> singletonCarrier H2 (intToBoxInt 3))
   in case fireHaberBoschMultiToken initial of
        Just finalState =>
          boxEq (totalNAtoms initial) (totalNAtoms finalState) &&
@@ -366,7 +403,7 @@ auditHaberBoschMultiTokenProof =
 ||| Compile-time witness: Water molecule atom lift reduces definitionally.
 public export
 0 prfWaterMoleculeAtomLift :
-  boxEq (totalHAtoms (AddM H2O (intToBoxInt 2) ZeroM)) (intToBoxInt 4) = True
+  boxEq (totalHAtoms (singletonCarrier H2O (intToBoxInt 2))) (intToBoxInt 4) = True
 prfWaterMoleculeAtomLift = Refl
 
 ||| Combined audit verifying all molecular reaction kinetics and atom conservation.

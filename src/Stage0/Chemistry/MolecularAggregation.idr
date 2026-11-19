@@ -55,7 +55,7 @@ oxygenAtom = MkAtomicElement 8 (intToBoxInt 432) 8
 public export
 record Molecule where
   constructor MkMolecule
-  atomMultiset : Box AtomicElement
+  atomMultiset : Carrier AtomicElement
   quadreaA     : BoxInt
 
 ------------------------------------------------------------------------
@@ -81,8 +81,8 @@ record MonoidalReactantAdjunction (0 reactant : Type) (0 product : Type) where
 public export
 record StoichiometricReaction (r1Mass : Nat) (r2Mass : Nat) (pMass : Nat) where
   constructor MkStoichiometricReaction
-  reactant1 : Box AtomicElement
-  reactant2 : Box AtomicElement
+  reactant1 : Carrier AtomicElement
+  reactant2 : Carrier AtomicElement
   product   : Molecule
   0 massConservationPrf : ReactantMassConservation r1Mass r2Mass pMass
 
@@ -90,7 +90,7 @@ record StoichiometricReaction (r1Mass : Nat) (r2Mass : Nat) (pMass : Nat) where
 public export
 makeStoichiometricReaction : (r1Mass : Nat) -> (r2Mass : Nat) -> (pMass : Nat) ->
                              (0 prf : ReactantMassConservation r1Mass r2Mass pMass) ->
-                             Box AtomicElement -> Box AtomicElement -> Molecule ->
+                             Carrier AtomicElement -> Carrier AtomicElement -> Molecule ->
                              StoichiometricReaction r1Mass r2Mass pMass
 makeStoichiometricReaction r1 r2 p prf r1Box r2Box prod = MkStoichiometricReaction r1Box r2Box prod prf
 
@@ -115,7 +115,6 @@ molecularAggregationTransform = mkTransformBox EllipticSector unitUnixelFraction
 ||| Aggregates two Hydrogen atoms and one Oxygen atom into a Water (H2O) molecule.
 ||| Uses TransformMultiset to map atomic elements forward into the molecular multiset,
 ||| pushing Law 50 (Hydrogen Bonding & Quadrea A=3) forward to the water molecule.
-%inline
 public export
 aggregateWaterMolecule : Molecule
 aggregateWaterMolecule =
@@ -132,7 +131,6 @@ aggregateWaterMolecule =
 
 ||| Audits Molecular Aggregation Pushforward:
 ||| Pushed-forward quadrea A = 3 and 4-coordinate tetrahedral percolation (Law 50).
-%inline
 public export
 auditMolecularAggregationProof : Bool
 auditMolecularAggregationProof = Stage1.Chemistry.HydrogenBonding.isTetrahedralWaterPercolation 4
@@ -165,43 +163,45 @@ atomTokenToAtomicElement IronToken       = MkAtomicElement 26 (intToBoxInt 1512)
 
 ||| Decomposes a MoleculeToken into constituent atomic element tokens:
 public export
-moleculeTokenToConstituents : MoleculeToken -> Multiset BoxInt AtomToken
+moleculeTokenToConstituents : MoleculeToken -> Carrier AtomToken
 moleculeTokenToConstituents WaterMoleculeToken =
-  AddM HydrogenToken (intToBoxInt 2) (AddM OxygenToken (intToBoxInt 1) ZeroM)
+  singletonCarrier HydrogenToken (intToBoxInt 2) <+> singletonCarrier OxygenToken (intToBoxInt 1)
 moleculeTokenToConstituents CarbonDioxideToken =
-  AddM CarbonToken (intToBoxInt 1) (AddM OxygenToken (intToBoxInt 2) ZeroM)
+  singletonCarrier CarbonToken (intToBoxInt 1) <+> singletonCarrier OxygenToken (intToBoxInt 2)
 moleculeTokenToConstituents MethaneToken =
-  AddM CarbonToken (intToBoxInt 1) (AddM HydrogenToken (intToBoxInt 4) ZeroM)
+  singletonCarrier CarbonToken (intToBoxInt 1) <+> singletonCarrier HydrogenToken (intToBoxInt 4)
 moleculeTokenToConstituents AmmoniaToken =
-  AddM NitrogenToken (intToBoxInt 1) (AddM HydrogenToken (intToBoxInt 3) ZeroM)
+  singletonCarrier NitrogenToken (intToBoxInt 1) <+> singletonCarrier HydrogenToken (intToBoxInt 3)
 moleculeTokenToConstituents ATPBioToken =
-  AddM CarbonToken (intToBoxInt 10)
-    (AddM NitrogenToken (intToBoxInt 5)
-    (AddM OxygenToken (intToBoxInt 13)
-    (AddM PhosphorusToken (intToBoxInt 3) ZeroM)))
+  singletonCarrier CarbonToken (intToBoxInt 10)
+    <+> singletonCarrier NitrogenToken (intToBoxInt 5)
+    <+> singletonCarrier OxygenToken (intToBoxInt 13)
+    <+> singletonCarrier PhosphorusToken (intToBoxInt 3)
 
 ||| Advances atomic recombination at epochs k in [15, 25]:
 ||| Thermal electrons recombine with bare stellar nuclides into neutral atoms with valence.
 public export
-stepAtomicRecombination : (k : Nat) -> Multiset BoxInt AtomToken -> Multiset BoxInt AtomToken
+stepAtomicRecombination : (k : Nat) -> Carrier AtomToken -> Carrier AtomToken
 stepAtomicRecombination k atoms =
   if k >= 15 && k <= 25
-    then AddM HydrogenToken (intToBoxInt 10)
-         (AddM HeliumToken (intToBoxInt 2)
-         (AddM CarbonToken (intToBoxInt 1)
-         (AddM OxygenToken (intToBoxInt 1) atoms)))
+    then singletonCarrier HydrogenToken (intToBoxInt 10)
+         <+> singletonCarrier HeliumToken (intToBoxInt 2)
+         <+> singletonCarrier CarbonToken (intToBoxInt 1)
+         <+> singletonCarrier OxygenToken (intToBoxInt 1)
+         <+> atoms
     else atoms
 
 ||| Advances prebiotic volatile small molecule synthesis at epochs k in [21, 30]:
 ||| Neutral atoms react into water, carbon dioxide, methane, and ammonia nebular volatiles.
 public export
-stepPrebioticVolatiles : (k : Nat) -> Multiset BoxInt MoleculeToken -> Multiset BoxInt MoleculeToken
+stepPrebioticVolatiles : (k : Nat) -> Carrier MoleculeToken -> Carrier MoleculeToken
 stepPrebioticVolatiles k mols =
   if k >= 21 && k <= 30
-    then AddM WaterMoleculeToken (intToBoxInt 4)
-         (AddM CarbonDioxideToken (intToBoxInt 2)
-         (AddM MethaneToken (intToBoxInt 1)
-         (AddM AmmoniaToken (intToBoxInt 1) mols)))
+    then singletonCarrier WaterMoleculeToken (intToBoxInt 4)
+         <+> singletonCarrier CarbonDioxideToken (intToBoxInt 2)
+         <+> singletonCarrier MethaneToken (intToBoxInt 1)
+         <+> singletonCarrier AmmoniaToken (intToBoxInt 1)
+         <+> mols
     else mols
 
 ------------------------------------------------------------------------
@@ -222,21 +222,22 @@ atomNucleonCount IronToken       = 56
 
 ||| Maps an atomic token to its nucleon count multiset (Rule 03 §7):
 public export
-atomTokenToNucleonMultiset : Token AtomToken -> Multiset BoxInt Nat
+atomTokenToNucleonMultiset : Token AtomToken -> Carrier Nat
 atomTokenToNucleonMultiset (MkToken tok) =
-  AddM (atomNucleonCount tok) (intToBoxInt 1) ZeroM
+  singletonCarrier (atomNucleonCount tok) (intToBoxInt 1)
 
-||| Free monoid adjunction lifting AtomToken multisets into nucleon multisets:
+||| Free monoid extension lifting AtomToken carriers into nucleon carriers:
 public export
-liftAtomToNucleons : Multiset BoxInt AtomToken -> Multiset BoxInt Nat
-liftAtomToNucleons = liftToken atomTokenToNucleonMultiset
+liftAtomToNucleons : Carrier AtomToken -> Carrier Nat
+liftAtomToNucleons = liftCarrier atomTokenToNucleonMultiset
 
-||| Homomorphic tally of total nucleons across an atomic element multiset.
+||| Homomorphic tally of total nucleons across an atomic element carrier.
 public export
-totalAtomNucleonCount : Multiset BoxInt AtomToken -> BoxInt
-totalAtomNucleonCount ZeroM = MkBoxInt 0
-totalAtomNucleonCount (AddM tok (MkBoxInt w) rest) =
-  addBox (MkBoxInt (cast (atomNucleonCount tok) * w)) (totalAtomNucleonCount rest)
+totalAtomNucleonCount : Carrier AtomToken -> BoxInt
+totalAtomNucleonCount =
+  foldBoxTreeL
+    (\acc, (tok, (MkBoxInt w)) => addBox (MkBoxInt (cast (atomNucleonCount tok) * w)) acc)
+    (MkBoxInt 0)
 
 ||| Returns the mass number A (total nucleons) for a MoleculeToken,
 ||| matching its constituent atomic stoichiometry (H2O = 18, CO2 = 44, CH4 = 16, NH3 = 17, ATP = 491).
@@ -248,43 +249,31 @@ moleculeNucleonCount MethaneToken       = 16
 moleculeNucleonCount AmmoniaToken       = 17
 moleculeNucleonCount ATPBioToken        = 491
 
-||| Maps a molecule token to its constituent AtomToken multiset via Free Adjunction generator:
+||| Maps a molecule token to its constituent AtomToken carrier:
 public export
-moleculeTokenToAtomMultiset : Token MoleculeToken -> Multiset BoxInt AtomToken
+moleculeTokenToAtomMultiset : Token MoleculeToken -> Carrier AtomToken
 moleculeTokenToAtomMultiset (MkToken mol) = moleculeTokenToConstituents mol
 
-||| Free monoid adjunction lifting a MoleculeToken multiset into its constituent AtomToken multiset:
+||| Free monoid extension lifting a MoleculeToken carrier into its constituent AtomToken carrier:
 public export
-liftMoleculeToAtoms : Multiset BoxInt MoleculeToken -> Multiset BoxInt AtomToken
-liftMoleculeToAtoms = liftToken moleculeTokenToAtomMultiset
+liftMoleculeToAtoms : Carrier MoleculeToken -> Carrier AtomToken
+liftMoleculeToAtoms = liftCarrier moleculeTokenToAtomMultiset
 
-||| Homomorphic tally of total nucleons across a volatile molecule multiset.
+||| Homomorphic tally of total nucleons across a volatile molecule carrier.
 public export
-totalMoleculeNucleonCount : Multiset BoxInt MoleculeToken -> BoxInt
-totalMoleculeNucleonCount ZeroM = MkBoxInt 0
-totalMoleculeNucleonCount (AddM tok (MkBoxInt w) rest) =
-  addBox (MkBoxInt (cast (moleculeNucleonCount tok) * w)) (totalMoleculeNucleonCount rest)
+totalMoleculeNucleonCount : Carrier MoleculeToken -> BoxInt
+totalMoleculeNucleonCount =
+  foldBoxTreeL
+    (\acc, (tok, (MkBoxInt w)) => addBox (MkBoxInt (cast (moleculeNucleonCount tok) * w)) acc)
+    (MkBoxInt 0)
 
-||| Helper: Decrements a token species count from a multiset safely without negative weights.
+||| Helper: Decrements a token species count from a Carrier safely without negative weights.
 public export
-decrementToken : Eq s => s -> BoxInt -> Multiset BoxInt s -> (Multiset BoxInt s, BoxInt)
+decrementToken : DiscreteCoord s => s -> BoxInt -> Carrier s -> (Carrier s, BoxInt)
 decrementToken sp needed m =
-  let cur = lookupCountBox sp m
+  let cur = lookupBox sp m
       actual = if cur >= needed then needed else cur
-      rem = cur - actual
-  in (update sp rem m, actual)
-  where
-    removeAll : s -> Multiset BoxInt s -> Multiset BoxInt s
-    removeAll x ZeroM = ZeroM
-    removeAll x (AddM k m rest) =
-      if k == x then removeAll x rest else AddM k m (removeAll x rest)
-
-    update : s -> BoxInt -> Multiset BoxInt s -> Multiset BoxInt s
-    update x v ZeroM = if boxIsZero v then ZeroM else AddM x v ZeroM
-    update x v (AddM k m rest) =
-      if k == x
-        then (if boxIsZero v then removeAll x rest else AddM x v (removeAll x rest))
-        else AddM k m (update x v rest)
+  in (addBoxTree sp (negBox actual) m, actual)
 
 public export
 minBoxVal : BoxInt -> BoxInt -> BoxInt
@@ -327,26 +316,26 @@ canonicalVolatilesRate = MkVolatilesRate (intToBoxInt 4) (intToBoxInt 2) (intToB
 public export
 stepPrebioticVolatilesStoichiometric :
   (k : Nat) ->
-  Multiset BoxInt AtomToken ->
-  Multiset BoxInt MoleculeToken ->
-  (Multiset BoxInt AtomToken, Multiset BoxInt MoleculeToken)
+  Carrier AtomToken ->
+  Carrier MoleculeToken ->
+  (Carrier AtomToken, Carrier MoleculeToken)
 stepPrebioticVolatilesStoichiometric k atoms mols =
   if isPrebioticVolatilesEpoch k
-    then let (a1, m1, _) = transmuteMultisetBox canonicalVolatilesRate.waterBatchRate
+    then let (a1, m1, _) = transmuteCarrier canonicalVolatilesRate.waterBatchRate
                              (moleculeTokenToConstituents WaterMoleculeToken)
-                             (AddM WaterMoleculeToken (intToBoxInt 1) ZeroM)
+                             (singletonCarrier WaterMoleculeToken (intToBoxInt 1))
                              atoms mols
-             (a2, m2, _) = transmuteMultisetBox canonicalVolatilesRate.co2BatchRate
+             (a2, m2, _) = transmuteCarrier canonicalVolatilesRate.co2BatchRate
                              (moleculeTokenToConstituents CarbonDioxideToken)
-                             (AddM CarbonDioxideToken (intToBoxInt 1) ZeroM)
+                             (singletonCarrier CarbonDioxideToken (intToBoxInt 1))
                              a1 m1
-             (a3, m3, _) = transmuteMultisetBox canonicalVolatilesRate.methaneBatchRate
+             (a3, m3, _) = transmuteCarrier canonicalVolatilesRate.methaneBatchRate
                              (moleculeTokenToConstituents MethaneToken)
-                             (AddM MethaneToken (intToBoxInt 1) ZeroM)
+                             (singletonCarrier MethaneToken (intToBoxInt 1))
                              a2 m2
-             (a4, m4, _) = transmuteMultisetBox canonicalVolatilesRate.ammoniaBatchRate
+             (a4, m4, _) = transmuteCarrier canonicalVolatilesRate.ammoniaBatchRate
                              (moleculeTokenToConstituents AmmoniaToken)
-                             (AddM AmmoniaToken (intToBoxInt 1) ZeroM)
+                             (singletonCarrier AmmoniaToken (intToBoxInt 1))
                              a3 m3
          in (a4, m4)
     else (atoms, mols)
@@ -355,10 +344,10 @@ stepPrebioticVolatilesStoichiometric k atoms mols =
 public export
 auditStoichiometricVolatileAggregationProof : Bool
 auditStoichiometricVolatileAggregationProof =
-  let initAtoms = AddM HydrogenToken (intToBoxInt 10)
-                    (AddM OxygenToken (intToBoxInt 4)
-                    (AddM CarbonToken (intToBoxInt 2) ZeroM))
-      initMols  = ZeroM
+  let initAtoms = singletonCarrier HydrogenToken (intToBoxInt 10)
+                    <+> singletonCarrier OxygenToken (intToBoxInt 4)
+                    <+> singletonCarrier CarbonToken (intToBoxInt 2)
+      initMols  = the (Carrier MoleculeToken) BoxLeaf
       beforeN   = totalAtomNucleonCount initAtoms + totalMoleculeNucleonCount initMols
       (remA, nextM) = stepPrebioticVolatilesStoichiometric 21 initAtoms initMols
       afterN    = totalAtomNucleonCount remA + totalMoleculeNucleonCount nextM

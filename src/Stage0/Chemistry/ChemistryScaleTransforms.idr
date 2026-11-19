@@ -39,7 +39,7 @@ Show AtomicMacroDomain where
 
 ||| Heterogeneous MultisetScaleAdjunction instance (f_* ⊣ f^*) between ConcreteAtomicState micro-states and AtomicMacroDomain
 public export
-MultisetScaleAdjunction ConcreteAtomicState AtomicMacroDomain where
+MultisetScaleDuality ConcreteAtomicState AtomicMacroDomain where
   f_pushforward (MkConcreteAtomic z) = MkAtomicMacro z
   f_pullback (MkAtomicMacro z)       = MkConcreteAtomic z
   verifyUnit _   = Refl
@@ -109,7 +109,7 @@ proofChemHomInv (AddM (val, MkAbstractChemistryFunctor (MkAtomicMacro z) b) w re
 
 ||| Category-Theoretic MultisetAdjunction instance L_Chem ⊣ R_Chem for chemistry scale space
 public export
-MultisetAdjunction ConcreteChemistryFunctor AbstractChemistryFunctor where
+MultisetDuality ConcreteChemistryFunctor AbstractChemistryFunctor where
   leftAdjoint x = MkConcreteChemistryFunctor (MkConcreteAtomic 0) x
   rightAdjoint (MkConcreteChemistryFunctor _ x) = x
   homTensorIso = chemHomTensorIso

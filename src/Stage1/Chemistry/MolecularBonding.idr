@@ -1,6 +1,7 @@
 module Stage1.Chemistry.MolecularBonding
 
 import Stage0.BoxInt
+import Stage0.Multiset
 import Stage1.Basis.Coordinate
 import Stage1.RationalTrig
 import Stage1.LinAlgebra.MetricTensor
@@ -166,13 +167,13 @@ record Atom (z : Nat) (n : Nat) where
   constructor MkAtom
   elementSymbol    : String
   nucleus          : Nuclide z n
-  electronMultiset : Multiset BoxInt SMFermion
+  electronMultiset : Carrier SMFermion
 
 ||| Constructs a certified Atom from an upstream Nuclide:
 public export
 mkAtomFromNuclide : {z, n : Nat} -> Nuclide z n -> Atom z n
 mkAtomFromNuclide nuc =
-  MkAtom nuc.elementSymbol nuc (AddM LepE (natToBoxInt nuc.protons) ZeroM)
+  MkAtom nuc.elementSymbol nuc (singletonCarrier LepE (natToBoxInt nuc.protons))
 
 ||| A Certified Neutral Atom bundling its upstream Nuclide and bound electrons,
 ||| certifying exact charge neutrality directly from constituent quarks and leptons.
@@ -184,14 +185,14 @@ record NeutralAtom where
   neutrons         : Nat
   electrons        : Nat
   nuclide          : Nuclide protons neutrons
-  electronMultiset : Multiset BoxInt SMFermion
+  electronMultiset : Carrier SMFermion
 
 ||| Constructs a NeutralAtom from Element by observing its upstream Nuclide directly without hardcoding:
 public export
 mkNeutralAtom : Element -> NeutralAtom
 mkNeutralAtom e =
   let (z ** n ** nuc) = elementNuclide e
-  in MkNeutralAtom e z n z nuc (AddM LepE (natToBoxInt z) ZeroM)
+  in MkNeutralAtom e z n z nuc (singletonCarrier LepE (natToBoxInt z))
 
 ||| Evaluates total electromagnetic charge of a NeutralAtom in 1/3 e units:
 ||| Sum of quark charges (+3z) + sum of electron lepton charges (-3z) = 0.
@@ -488,14 +489,12 @@ alkaneHydrogenCount : Nat -> Nat
 alkaneHydrogenCount n = (2 * n) + 2
 
 ||| Alkane Homologous Series: Total single bonds in C_n H_{2n+2} is (3n + 1).
-%inline
 public export
 alkaneTotalBonds : Nat -> Nat
 alkaneTotalBonds n = (3 * n) + 1
 
 ||| Validates the Alkane Saturation Theorem:
 ||| Total atomic valence demand (4n + 2n + 2 = 6n + 2) identically matches 2 * total bonds (2 * (3n + 1) = 6n + 2).
-%inline
 public export
 verifyAlkaneSaturation : (n : Nat) -> Bool
 verifyAlkaneSaturation n =
@@ -564,7 +563,6 @@ waterMolecule3D =
       bondGrid = bondsToMaxel [ MkCovalentBond 1 2 1, MkCovalentBond 1 3 1 ]
   in MkMolecule3D "H2O" atomGrid bondGrid
 
-%inline
 public export
 auditTier5MolecularBondingProof : Bool
 auditTier5MolecularBondingProof =
@@ -577,7 +575,7 @@ auditTier5MolecularBondingProof =
 ------------------------------------------------------------------------
 
 ||| Deforested 2LTT staged code generator transducer for molecular bond matrix evaluation.
-%inline public export
+public export
 stagedMolecularBondingPipeline : List CovalentBond -> Code Maxel
 stagedMolecularBondingPipeline bonds = quote (bondsToMaxel bonds)
 

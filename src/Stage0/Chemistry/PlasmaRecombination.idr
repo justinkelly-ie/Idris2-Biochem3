@@ -13,13 +13,11 @@ import Data.List
 
 ||| Evaluates ionization fraction X_e under discrete Saha equilibrium at decoupling:
 ||| X_e = N_free / N_total. At decoupling (z ~ 1100), X_e drops below 1/1000.
-%inline
 public export
 ionizationFraction : BoxInt -> BoxInt -> UnixelFraction
 ionizationFraction nFree nTotal = mkUnixelFraction nFree (boxToNat nTotal)
 
 ||| Verifies photon mean free path expansion (lambda -> infinity) upon recombination.
-%inline
 public export
 isDecoupledPlasma : UnixelFraction -> Bool
 isDecoupledPlasma frac = (unwrapBox frac.num * 1000) <= cast (denominatorNat frac)
@@ -31,7 +29,6 @@ isDecoupledPlasma frac = (unwrapBox frac.num * 1000) <= cast (denominatorNat fra
 ||| Audits Law 51 (Plasma Recombination & Cosmic Microwave Decoupling):
 ||| 1. Ionization fraction X_e = 1 / 10000 at decoupling.
 ||| 2. Decoupling condition holds.
-%inline
 public export
 auditLaw51PlasmaRecombinationProof : Bool
 auditLaw51PlasmaRecombinationProof =

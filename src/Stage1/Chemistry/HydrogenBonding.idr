@@ -85,7 +85,6 @@ waterHexamerPercolation =
 
 ||| Evaluates water H2O bond angle quadrea: A = (Q1 + Q2 + Q3)^2 - 2(Q1^2 + Q2^2 + Q3^2).
 ||| For H2O bond geometry (Q1=1, Q2=1, Q3=1): A = 9 - 6 = 3.
-%inline
 public export
 waterBondQuadrea : BoxInt -> BoxInt -> BoxInt -> BoxInt
 waterBondQuadrea q1 q2 q3 =
@@ -95,7 +94,6 @@ waterBondQuadrea q1 q2 q3 =
   in sqSum - (intToBoxInt 2 * sumSq)
 
 ||| Verifies 4-coordinate tetrahedral liquid water percolation flux (4 H-bonds per molecule).
-%inline
 public export
 isTetrahedralWaterPercolation : Nat -> Bool
 isTetrahedralWaterPercolation coordNum = coordNum == 4

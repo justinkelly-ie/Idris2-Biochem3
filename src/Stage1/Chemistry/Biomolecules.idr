@@ -38,13 +38,13 @@ hodgkinHuxleyPotential vNa vK =
 |||   parabolicStream  : Solvation Shell Entropy & Enthalpy Dissipation
 |||   substrateStream  : Stoichiometric Laws & Chirality Invariant Ledger (55-state)
 public export
-moleculeToQuadStream : Multiset BoxInt String -> QuadStreamMultiset String
+moleculeToQuadStream : Carrier String -> QuadStreamMultiset String
 moleculeToQuadStream species =
   MkQuadStream
     species
-    ZeroM
-    ZeroM
-    ZeroM
+    BoxLeaf
+    BoxLeaf
+    BoxLeaf
 
 ------------------------------------------------------------------------
 -- 2. CONSTRUCTIVE FORMAL AUDIT PROOFS FOR BIOMOLECULES
@@ -59,7 +59,7 @@ auditBiomolecularPipelineProof =
   let u0 = MkUniverseState [intToBoxInt 1] [intToBoxInt 2] [intToBoxInt 3]
       MkUniverseState vmAfter _ _ = ribosomalTranslation u0 [intToBoxInt 10, intToBoxInt 20, intToBoxInt 30]
       vMem = hodgkinHuxleyPotential (intToBoxInt 55) (intToBoxInt (-70))
-      qs = moleculeToQuadStream (AddM "H2O" (intToBoxInt 2) ZeroM)
+      qs = moleculeToQuadStream (singletonCarrier "H2O" (intToBoxInt 2))
   in length (toList vmAfter) == 4 &&
      boxEq vMem (intToBoxInt 125) &&
-     boxEq (multisetSum qs.ellipticStream) (intToBoxInt 2)
+     boxEq (totalMassBox qs.ellipticStream) (intToBoxInt 2)

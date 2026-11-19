@@ -28,7 +28,6 @@ data MacromoleculeSpec =
 
 ||| Backward-compatible alias for iron-coordinated cofactor complex:
 public export
-%inline
 Iron56HeavyNucleus : MacromoleculeSpec
 Iron56HeavyNucleus = HemeCofactorComplex
 
@@ -48,6 +47,13 @@ specRank RNADoubleHelix         = 2
 specRank CatalyticEnzymeComplex = 3
 specRank HemeCofactorComplex    = 4
 specRank ATPMetabolicCarrier    = 5
+
+public export
+Ord MacromoleculeSpec where
+  compare x y = compare (specRank x) (specRank y)
+
+public export
+DiscreteCoord MacromoleculeSpec where
 
 public export
 Show MacromoleculeSpec where
@@ -88,18 +94,19 @@ maxObserverMetabolicYield = atpTurnoverRatioPerEnzyme * atpPhosphateEnergyQuantu
 
 ||| Canonical vacuum chemistry state.
 public export
-canonicalChemistryState : Multiset BoxInt MacromoleculeSpec
-canonicalChemistryState = ZeroM
+canonicalChemistryState : Carrier MacromoleculeSpec
+canonicalChemistryState = BoxLeaf
 
 ||| Advances chemical macromolecular assembly during the pre-biotic organic chemistry epoch (k ∈ [21, 37]):
 ||| Synthesizes lipid membranes, RNA strands, and 30 ATP molecules yielding 750Q metabolic energy.
 public export
-stepChemicalAssembly : (k : Nat) -> Multiset BoxInt MacromoleculeSpec -> (Multiset BoxInt MacromoleculeSpec, BoxInt)
+stepChemicalAssembly : (k : Nat) -> Carrier MacromoleculeSpec -> (Carrier MacromoleculeSpec, BoxInt)
 stepChemicalAssembly k molecules =
   if k >= 21 && k < 38
-    then let nextMol = AddM LipidBilayerMembrane (intToBoxInt 1)
-                       (AddM RNADoubleHelix (intToBoxInt 1)
-                       (AddM ATPMetabolicCarrier atpTurnoverRatioPerEnzyme molecules))
+    then let nextMol = singletonCarrier LipidBilayerMembrane (intToBoxInt 1)
+                       <+> singletonCarrier RNADoubleHelix (intToBoxInt 1)
+                       <+> singletonCarrier ATPMetabolicCarrier atpTurnoverRatioPerEnzyme
+                       <+> molecules
              atpYield = maxObserverMetabolicYield
          in (nextMol, atpYield)
     else if k >= 38
@@ -122,52 +129,53 @@ macromoleculeNucleonCount ATPMetabolicCarrier    = 0
 
 ||| Maps a MacromoleculeSpec token into its constituent volatile MoleculeToken multiset:
 public export
-macromoleculeTokenToMolecules : Token MacromoleculeSpec -> Multiset BoxInt MoleculeToken
+macromoleculeTokenToMolecules : Token MacromoleculeSpec -> Carrier MoleculeToken
 macromoleculeTokenToMolecules (MkToken LipidBilayerMembrane) =
-  AddM WaterMoleculeToken (intToBoxInt 1) (AddM MethaneToken (intToBoxInt 1) ZeroM)
+  singletonCarrier WaterMoleculeToken (intToBoxInt 1) <+> singletonCarrier MethaneToken (intToBoxInt 1)
 macromoleculeTokenToMolecules (MkToken RNADoubleHelix) =
-  AddM WaterMoleculeToken (intToBoxInt 2) ZeroM
+  singletonCarrier WaterMoleculeToken (intToBoxInt 2)
 macromoleculeTokenToMolecules (MkToken CatalyticEnzymeComplex) =
-  AddM CarbonDioxideToken (intToBoxInt 1) ZeroM
-macromoleculeTokenToMolecules (MkToken _) = ZeroM
+  singletonCarrier CarbonDioxideToken (intToBoxInt 1)
+macromoleculeTokenToMolecules (MkToken _) = BoxLeaf
 
-||| Free monoid adjunction lifting MacromoleculeSpec multisets into constituent MoleculeToken multisets:
+||| Free monoid extension lifting MacromoleculeSpec carriers into constituent MoleculeToken carriers:
 public export
-liftMacromoleculeToMolecules : Multiset BoxInt MacromoleculeSpec -> Multiset BoxInt MoleculeToken
-liftMacromoleculeToMolecules = liftToken macromoleculeTokenToMolecules
+liftMacromoleculeToMolecules : Carrier MacromoleculeSpec -> Carrier MoleculeToken
+liftMacromoleculeToMolecules = liftCarrier macromoleculeTokenToMolecules
 
-||| Homomorphic tally of total nucleons across a macromolecule multiset.
+||| Homomorphic tally of total nucleons across a macromolecule carrier.
 public export
-totalMacromoleculeNucleonCount : Multiset BoxInt MacromoleculeSpec -> BoxInt
-totalMacromoleculeNucleonCount ZeroM = MkBoxInt 0
-totalMacromoleculeNucleonCount (AddM spec (MkBoxInt w) rest) =
-  addBox (MkBoxInt (cast (macromoleculeNucleonCount spec) * w)) (totalMacromoleculeNucleonCount rest)
+totalMacromoleculeNucleonCount : Carrier MacromoleculeSpec -> BoxInt
+totalMacromoleculeNucleonCount =
+  foldBoxTreeL
+    (\acc, (spec, (MkBoxInt w)) => addBox (MkBoxInt (cast (macromoleculeNucleonCount spec) * w)) acc)
+    (MkBoxInt 0)
 
 ||| Stoichiometric macromolecular assembly during epochs k in [26, 37]:
 ||| Consumes volatile molecules (2 H2O -> RNA, 1 H2O + 1 CH4 -> Lipid, 1 CO2 -> Enzyme)
-||| via transmuteMultisetBox and macromoleculeTokenToMolecules,
+||| via transmuteCarrier and macromoleculeTokenToMolecules,
 ||| strictly conserving baryonic nucleon count across the Molecule -> Macromolecule transition.
 public export
 stepChemicalAssemblyStoichiometric :
   (k : Nat) ->
-  Multiset BoxInt MoleculeToken ->
-  Multiset BoxInt MacromoleculeSpec ->
-  (Multiset BoxInt MoleculeToken, Multiset BoxInt MacromoleculeSpec, BoxInt)
+  Carrier MoleculeToken ->
+  Carrier MacromoleculeSpec ->
+  (Carrier MoleculeToken, Carrier MacromoleculeSpec, BoxInt)
 stepChemicalAssemblyStoichiometric k mols chem =
   if k >= 26 && k < 38
-    then let (m1, c1, _) = transmuteMultisetBox (intToBoxInt 1)
+    then let (m1, c1, _) = transmuteCarrier (intToBoxInt 1)
                              (macromoleculeTokenToMolecules (MkToken RNADoubleHelix))
-                             (AddM RNADoubleHelix (intToBoxInt 1) ZeroM)
+                             (singletonCarrier RNADoubleHelix (intToBoxInt 1))
                              mols chem
-             (m2, c2, _) = transmuteMultisetBox (intToBoxInt 1)
+             (m2, c2, _) = transmuteCarrier (intToBoxInt 1)
                              (macromoleculeTokenToMolecules (MkToken LipidBilayerMembrane))
-                             (AddM LipidBilayerMembrane (intToBoxInt 1) ZeroM)
+                             (singletonCarrier LipidBilayerMembrane (intToBoxInt 1))
                              m1 c1
-             (m3, c3, _) = transmuteMultisetBox (intToBoxInt 1)
+             (m3, c3, _) = transmuteCarrier (intToBoxInt 1)
                              (macromoleculeTokenToMolecules (MkToken CatalyticEnzymeComplex))
-                             (AddM CatalyticEnzymeComplex (intToBoxInt 1) ZeroM)
+                             (singletonCarrier CatalyticEnzymeComplex (intToBoxInt 1))
                              m2 c2
-             c4 = insertItemBox ATPMetabolicCarrier atpTurnoverRatioPerEnzyme c3
+             c4 = c3 <+> singletonCarrier ATPMetabolicCarrier atpTurnoverRatioPerEnzyme
          in (m3, c4, maxObserverMetabolicYield)
     else if k >= 38
       then (mols, chem, maxObserverMetabolicYield)
